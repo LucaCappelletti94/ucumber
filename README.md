@@ -25,6 +25,6 @@ assert!(!Unit::is_strict("m+2")?);
 
 Ratio units, `Cel`, `[degF]` and `[degRe]` convert exactly and round once to the nearest `f64`. The other special units go through their functions in [`libm`](https://crates.io/crates/libm), so every target gives the same bits. A unit is at most 256 bytes, with exponents in -127 to 127 and factors below 2^4096.
 
-The feature `diesel-sqlite` registers `ucum_is_valid`, `ucum_is_strict`, `ucum_is_commensurable` and `ucum_convert` on a SQLite connection through `sqlite::register`, and the [PostgreSQL extension](https://github.com/LucaCappelletti94/ucumber/tree/main/extensions/postgres) `pg_ucumber` brings the same functions to PostgreSQL.
+The SQL functions `ucum_is_valid`, `ucum_is_strict`, `ucum_is_commensurable` and `ucum_convert` come to PostgreSQL as the [extension](https://github.com/LucaCappelletti94/ucumber/tree/main/extensions/postgres) `pg_ucumber`, and the feature `diesel-sqlite` registers them on a SQLite connection through `sqlite::register`. The feature `diesel` declares them for Diesel's query builder on either backend in `ucumber::sql`.
 
 The parser and the unit table are generated from the grammar and from the [UCUM essence table](https://github.com/LucaCappelletti94/ucumber/blob/main/ucum/ucum-essence.xml), which keeps [its own licence](https://github.com/LucaCappelletti94/ucumber/blob/main/ucum/LICENSE.md).

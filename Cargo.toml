@@ -20,7 +20,8 @@ once_cell = { version = "1.21", default-features = false, features = ["alloc", "
 thiserror = { version = "2.0", default-features = false }
 
 [features]
-diesel-sqlite = ["dep:diesel", "diesel/sqlite-no-std"]
+diesel = ["dep:diesel"]
+diesel-sqlite = ["diesel", "diesel/sqlite-no-std"]
 
 [[test]]
 name = "sqlite"

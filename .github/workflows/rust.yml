@@ -105,7 +105,7 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y postgresql-common
         sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-        sudo apt-get install -y "postgresql-$PG_MAJOR" "postgresql-server-dev-$PG_MAJOR" libclang-20-dev
+        sudo apt-get install -y "postgresql-$PG_MAJOR" "postgresql-server-dev-$PG_MAJOR" libclang-20-dev libpq-dev
         sudo chmod a+rwx "$(/usr/lib/postgresql/$PG_MAJOR/bin/pg_config --pkglibdir)" \
           "$(/usr/lib/postgresql/$PG_MAJOR/bin/pg_config --sharedir)/extension"
     - name: Install cargo-pgrx
@@ -113,9 +113,18 @@ jobs:
     - name: Point pgrx at the server
       run: cargo pgrx init --pg18 "/usr/lib/postgresql/$PG_MAJOR/bin/pg_config"
     - name: Run clippy
-      run: cargo clippy --locked --all-targets --features pg_test -- -D warnings
+      run: cargo clippy --locked --all-targets --features pg_test,diesel_test -- -D warnings
     - name: Run the tests inside PostgreSQL
       run: cargo pgrx test --release pg18
+    - name: Install the extension on the server
+      run: |
+        cargo pgrx install --release --pg-config "/usr/lib/postgresql/$PG_MAJOR/bin/pg_config"
+        sudo systemctl start "postgresql@$PG_MAJOR-main"
+        sudo -u postgres psql --command "ALTER USER postgres PASSWORD 'postgres'"
+    - name: Call the extension through Diesel
+      env:
+        DATABASE_URL: postgres://postgres:postgres@localhost/postgres
+      run: cargo test --locked --release --features diesel_test --test diesel
 
   msrv:
     name: MSRV without the standard library
@@ -131,6 +140,8 @@ jobs:
         targets: thumbv7em-none-eabi, x86_64-unknown-none
     - name: Check the library on a target without the standard library
       run: cargo check --locked --package ucumber --lib --target thumbv7em-none-eabi
+    - name: Check the Diesel declarations without the standard library
+      run: cargo check --locked --package ucumber --lib --features diesel --target x86_64-unknown-none
     - name: Check the SQLite functions without the standard library
       run: cargo check --locked --package ucumber --lib --features diesel-sqlite --target x86_64-unknown-none
 
