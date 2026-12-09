@@ -2,7 +2,8 @@
 //!
 //! `parser` writes `src/ucum.rs` from `grammar/ucum.lalrpop` with LALRPOP.
 //! `table` checks the four properties of `ucum/ucum-essence.xml`, evaluates
-//! its definitions with the committed parser and writes `src/table.rs`.
+//! its definitions with the committed parser and writes `src/table.rs` and
+//! the fuzzing dictionary `fuzz/ucum.dict`.
 
 use std::{fs, path::Path};
 
@@ -48,5 +49,7 @@ fn table(root: &Path) -> anyhow::Result<()> {
     let resolved = resolve::resolve(&essence, &units)?;
     let source = render::render(&essence, &resolved)?;
     fs::write(root.join("src/table.rs"), source).context("writing src/table.rs")?;
+    fs::write(root.join("fuzz/ucum.dict"), render::dictionary(&essence)?)
+        .context("writing fuzz/ucum.dict")?;
     Ok(())
 }
