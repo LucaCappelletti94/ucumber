@@ -1,0 +1,70 @@
+name: Release
+
+# Publishes a `vX.Y.Z` tag whose version matches the manifest, through crates.io trusted publishing.
+# Trusted publishing needs the crate to exist, so the first release is published by hand and this
+# workflow is then registered at https://crates.io/crates/ucumber/settings.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  ci:
+    uses: $/.github/workflows/rust.yml
+
+  package:
+    name: Tag and package
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: stable
+    - name: Tag matches the manifest version
+      run: |
+        manifest=$(cargo metadata --format-version 1 --no-deps --locked | jq -r '.packages[] | select(.name == "ucumber") | .version')
+        if [ "v$manifest" != "$GITHUB_REF_NAME" ]; then
+          echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml version $manifest"
+          exit 1
+        fi
+    - name: Package stays small
+      run: |
+        cargo package --list --locked --package ucumber
+        cargo package --locked --package ucumber
+        bytes=$(stat -c%s target/package/ucumber-*.crate)
+        echo "packaged $bytes bytes"
+        if [ "$bytes" -gt 262144 ]; then
+          echo "::error::package is $bytes bytes, over the 256 KiB expected for this crate"
+          exit 1
+        fi
+
+  publish:
+    name: Publish
+    needs: [ci, package]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: stable
+    - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      id: auth
+    - name: Publish
+      run: cargo publish --locked --package ucumber
+      env:
+        CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
