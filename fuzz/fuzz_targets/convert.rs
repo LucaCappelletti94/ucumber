@@ -1,5 +1,7 @@
 //! Converting any value between any two units returns a finite value or the
-//! error its inputs call for.
+//! error its inputs call for. A unit converts a value to itself unchanged,
+//! and conversions between ratio scales keep the sign and the order of
+//! values.
 
 #![no_main]
 
@@ -49,15 +51,33 @@ fn unit(index: u8, text: &str) -> Option<Unit> {
     UNITS.get(usize::from(index)).copied().unwrap_or(text).parse().ok()
 }
 
-fuzz_target!(|input: (u8, u8, f64, &str, &str)| {
-    let (from, to, value, from_text, to_text) = input;
+fuzz_target!(|input: (u8, u8, f64, f64, &str, &str)| {
+    let (from, to, value, other, from_text, to_text) = input;
     let (Some(from), Some(to)) = (unit(from, from_text), unit(to, to_text)) else { return };
-    match from.convert(value, &to) {
+    let converted = from.convert(value, &to);
+    match converted {
         Ok(converted) => assert!(converted.is_finite()),
         Err(ConversionError::Incommensurable) => assert!(!from.is_commensurable(&to)),
         Err(ConversionError::NotFinite) => assert!(!value.is_finite()),
-        Err(ConversionError::Domain | ConversionError::Range) => {
+        Err(ConversionError::Domain) => {
             assert!(from.is_commensurable(&to) && value.is_finite());
+            assert!(!from.is_ratio_scale() || !to.is_ratio_scale());
+        }
+        Err(ConversionError::Range) => assert!(from.is_commensurable(&to) && value.is_finite()),
+    }
+    if value.is_finite() {
+        assert_eq!(from.convert(value, &from), Ok(value));
+    }
+    let Ok(converted) = converted else { return };
+    if !from.is_ratio_scale() || !to.is_ratio_scale() {
+        return;
+    }
+    assert_eq!(converted.is_sign_negative(), value.is_sign_negative());
+    if let Ok(other_converted) = from.convert(other, &to) {
+        if value <= other {
+            assert!(converted <= other_converted);
+        } else {
+            assert!(converted >= other_converted);
         }
     }
 });
