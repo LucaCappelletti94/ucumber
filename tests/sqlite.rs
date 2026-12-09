@@ -132,10 +132,24 @@ fn arguments_of_another_storage_class_are_refused() -> Result<(), Box<dyn Error>
                 .get_result::<Option<f64>>(connection);
         assert!(converted.is_err(), "{expression}: {converted:?}");
     }
-    let converted =
-        diesel::select(ucum_convert(sql::<Nullable<Double>>("2"), Some("km"), Some("m")))
-            .get_result::<Option<f64>>(connection)?;
-    assert_eq!(converted, Some(2000.0));
+    for expression in ["'2'", "'abc'", "x'00'"] {
+        let converted = diesel::select(ucum_convert(
+            sql::<Nullable<Double>>(expression),
+            Some("km"),
+            Some("m"),
+        ))
+        .get_result::<Option<f64>>(connection);
+        assert!(converted.is_err(), "{expression}: {converted:?}");
+    }
+    for (expression, expected) in [("2", 2000.0), ("2.5", 2500.0)] {
+        let converted = diesel::select(ucum_convert(
+            sql::<Nullable<Double>>(expression),
+            Some("km"),
+            Some("m"),
+        ))
+        .get_result::<Option<f64>>(connection)?;
+        assert_eq!(converted, Some(expected), "{expression}");
+    }
     Ok(())
 }
 

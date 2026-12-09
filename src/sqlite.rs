@@ -6,7 +6,7 @@ use diesel::{
     deserialize::{self, FromSql},
     result::QueryResult,
     serialize::{self, Output, ToSql},
-    sql_types::Text,
+    sql_types::{Double, Text},
     sqlite::{Sqlite, SqliteConnection, SqliteFunctionBehavior, SqliteType, SqliteValue},
 };
 
@@ -58,6 +58,20 @@ impl FromSql<Text, Sqlite> for Argument {
     }
 }
 
+/// An `INTEGER` or `REAL` argument read as a value, refusing every other
+/// storage class.
+#[derive(Debug, diesel::deserialize::FromSqlRow)]
+struct Value(f64);
+
+impl FromSql<Double, Sqlite> for Value {
+    fn from_sql(mut value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
+        match value.value_type() {
+            Some(SqliteType::Long | SqliteType::Double) => Ok(Self(value.read_double())),
+            _ => Err("a value is INTEGER or REAL".into()),
+        }
+    }
+}
+
 /// Why a function raises an error.
 #[derive(Debug, Clone, Copy, thiserror::Error)]
 enum Failure {
@@ -99,11 +113,11 @@ fn commensurable(left: Option<Argument>, right: Option<Argument>) -> Option<Answ
 
 /// The body of `ucum_convert`.
 fn convert(
-    value: Option<f64>,
+    value: Option<Value>,
     from: Option<Argument>,
     to: Option<Argument>,
 ) -> Option<Answer<f64>> {
-    let (value, units) = (value?, both(from?, to?));
+    let (Value(value), units) = (value?, both(from?, to?));
     Some(Answer(units.and_then(|(from, to)| Ok(from.convert(value, &to)?))))
 }
 
