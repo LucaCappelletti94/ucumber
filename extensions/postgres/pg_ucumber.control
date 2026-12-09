@@ -1,0 +1,6 @@
+comment = 'Units of the Unified Code for Units of Measure'
+default_version = '@CARGO_VERSION@'
+module_pathname = '$libdir/pg_ucumber'
+relocatable = false
+superuser = true
+trusted = false

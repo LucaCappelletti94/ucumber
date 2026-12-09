@@ -59,6 +59,53 @@ jobs:
       env:
         CARGO_TARGET_WASM32_WASIP1_RUNNER: wasmtime
 
+  sqlite:
+    name: SQLite functions
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: stable
+    - name: Install SQLite
+      run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+    - name: Run the tests
+      run: cargo test --locked --release --package ucumber --features diesel-sqlite --test sqlite
+
+  postgres:
+    name: PostgreSQL 18 extension
+    runs-on: ubuntu-26.04
+    env:
+      PG_MAJOR: '18'
+      LIBCLANG_PATH: /usr/lib/llvm-20/lib
+    defaults:
+      run:
+        working-directory: extensions/postgres
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: stable
+        components: clippy
+    - name: Install PostgreSQL and its headers
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y postgresql-common
+        sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+        sudo apt-get install -y "postgresql-$PG_MAJOR" "postgresql-server-dev-$PG_MAJOR" libclang-20-dev
+        sudo chmod a+rwx "$(/usr/lib/postgresql/$PG_MAJOR/bin/pg_config --pkglibdir)" \
+          "$(/usr/lib/postgresql/$PG_MAJOR/bin/pg_config --sharedir)/extension"
+    - name: Install cargo-pgrx
+      run: cargo install cargo-pgrx --locked --version 0.20.1
+    - name: Point pgrx at the server
+      run: cargo pgrx init --pg18 "/usr/lib/postgresql/$PG_MAJOR/bin/pg_config"
+    - name: Run clippy
+      run: cargo clippy --locked --all-targets --features pg_test -- -D warnings
+    - name: Run the tests inside PostgreSQL
+      run: cargo pgrx test --release pg18
+
   msrv:
     name: MSRV without the standard library
     runs-on: ubuntu-26.04
@@ -68,9 +115,11 @@ jobs:
       uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
       with:
         toolchain: 1.99.1
-        targets: thumbv7em-none-eabi
+        targets: thumbv7em-none-eabi, x86_64-unknown-none
     - name: Check the library on a target without the standard library
       run: cargo check --locked --package ucumber --lib --target thumbv7em-none-eabi
+    - name: Check the SQLite functions without the standard library
+      run: cargo check --locked --package ucumber --lib --features diesel-sqlite --target x86_64-unknown-none
 
   fmt:
     name: Rustfmt
@@ -83,7 +132,10 @@ jobs:
         toolchain: nightly
         components: rustfmt
     - name: Check formatting
-      run: cargo fmt --all -- --check
+      run: |
+        cargo fmt --all -- --check
+        cargo fmt --all --manifest-path extensions/postgres/Cargo.toml -- --check
+        cargo fmt --all --manifest-path fuzz/Cargo.toml -- --check
 
   clippy:
     name: Clippy
@@ -96,4 +148,4 @@ jobs:
         toolchain: stable
         components: clippy
     - name: Run clippy
-      run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings

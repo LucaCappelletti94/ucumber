@@ -10,6 +10,8 @@ mod lookup;
 mod natural;
 mod ratio;
 mod special;
+#[cfg(feature = "diesel-sqlite")]
+pub mod sqlite;
 #[rustfmt::skip]
 #[expect(clippy::unreadable_literal, reason = "generated from ucum/ucum-essence.xml")]
 mod table;
