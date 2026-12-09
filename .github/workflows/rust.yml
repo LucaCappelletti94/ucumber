@@ -1,0 +1,177 @@
+name: Rust CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  generated:
+    name: Generated files
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: stable
+    - name: Regenerate the parser
+      run: cargo run --locked --release --package ucumber-generator -- parser
+    - name: Regenerate the table
+      run: cargo run --locked --release --package ucumber-generator -- table
+    - name: Compare with the committed files
+      run: git diff --exit-code -- src/ucum.rs src/table.rs
+
+  test:
+    name: Tests
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: stable
+    - name: Run the tests
+      run: cargo test --locked --release --workspace
+
+  wasi:
+    name: Tests on wasm32-wasip1
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: stable
+        targets: wasm32-wasip1
+    - name: Install wasmtime
+      uses: bytecodealliance/actions/wasmtime/setup@9152e710e9f7182e4c29ad218e4f335a7b203613 # v1.1.3
+      with:
+        version: "44.0.1"
+    - name: Run the tests
+      run: cargo test --locked --release --package ucumber --target wasm32-wasip1
+      env:
+        CARGO_TARGET_WASM32_WASIP1_RUNNER: wasmtime
+
+  sqlite:
+    name: SQLite functions
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: stable
+    - name: Install SQLite
+      run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+    - name: Run the tests
+      run: cargo test --locked --release --package ucumber --features diesel-sqlite --test sqlite
+
+  postgres:
+    name: PostgreSQL 18 extension
+    runs-on: ubuntu-26.04
+    env:
+      PG_MAJOR: '18'
+      LIBCLANG_PATH: /usr/lib/llvm-20/lib
+    defaults:
+      run:
+        working-directory: extensions/postgres
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: stable
+        components: clippy
+    - name: Install PostgreSQL and its headers
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y postgresql-common
+        sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+        sudo apt-get install -y "postgresql-$PG_MAJOR" "postgresql-server-dev-$PG_MAJOR" libclang-20-dev
+        sudo chmod a+rwx "$(/usr/lib/postgresql/$PG_MAJOR/bin/pg_config --pkglibdir)" \
+          "$(/usr/lib/postgresql/$PG_MAJOR/bin/pg_config --sharedir)/extension"
+    - name: Install cargo-pgrx
+      run: cargo install cargo-pgrx --locked --version 0.20.1
+    - name: Point pgrx at the server
+      run: cargo pgrx init --pg18 "/usr/lib/postgresql/$PG_MAJOR/bin/pg_config"
+    - name: Run clippy
+      run: cargo clippy --locked --all-targets --features pg_test -- -D warnings
+    - name: Run the tests inside PostgreSQL
+      run: cargo pgrx test --release pg18
+
+  msrv:
+    name: MSRV without the standard library
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust 1.99 (MSRV)
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: 1.99.1
+        targets: thumbv7em-none-eabi, x86_64-unknown-none
+    - name: Check the library on a target without the standard library
+      run: cargo check --locked --package ucumber --lib --target thumbv7em-none-eabi
+    - name: Check the SQLite functions without the standard library
+      run: cargo check --locked --package ucumber --lib --features diesel-sqlite --target x86_64-unknown-none
+
+  fmt:
+    name: Rustfmt
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: nightly
+        components: rustfmt
+    - name: Check formatting
+      run: |
+        cargo fmt --all -- --check
+        cargo fmt --all --manifest-path extensions/postgres/Cargo.toml -- --check
+        cargo fmt --all --manifest-path fuzz/Cargo.toml -- --check
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: stable
+        components: clippy
+    - name: Run clippy
+      run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: nightly
+        components: llvm-tools-preview
+    - name: Install SQLite
+      run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+    - name: Install cargo-llvm-cov
+      uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a
+      with:
+        tool: cargo-llvm-cov
+    - name: Collect coverage
+      run: cargo llvm-cov --locked --release --workspace --all-features --doctests --lcov --output-path lcov.info
+    - name: Upload coverage to Codecov
+      if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      with:
+        files: lcov.info
+        token: ${{ secrets.CODECOV_TOKEN }}
+        fail_ci_if_error: true
