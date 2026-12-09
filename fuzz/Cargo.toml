@@ -1,7 +1,7 @@
 # Fuzz targets for ucumber.
 #
-#   cargo +nightly fuzz run parse
-#   cargo +nightly fuzz run convert
+#   cargo +nightly fuzz run parse -- -dict=fuzz/ucum.dict
+#   cargo +nightly fuzz run convert -- -dict=fuzz/ucum.dict
 
 [package]
 name = "ucumber-fuzz"
