@@ -149,3 +149,29 @@ jobs:
         components: clippy
     - name: Run clippy
       run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-26.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@f0d5300ba8908d942c808f4d31c08471d7798ba3
+      with:
+        toolchain: nightly
+        components: llvm-tools-preview
+    - name: Install SQLite
+      run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+    - name: Install cargo-llvm-cov
+      uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a
+      with:
+        tool: cargo-llvm-cov
+    - name: Collect coverage
+      run: cargo llvm-cov --locked --release --workspace --all-features --doctests --lcov --output-path lcov.info
+    - name: Upload coverage to Codecov
+      if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      with:
+        files: lcov.info
+        token: ${{ secrets.CODECOV_TOKEN }}
+        fail_ci_if_error: true
