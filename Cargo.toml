@@ -1,0 +1,55 @@
+[package]
+name = "ucumber"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+authors = ["Luca Cappelletti"]
+license = "MIT"
+repository = "https://github.com/LucaCappelletti94/ucumber"
+description = "Units of the Unified Code for Units of Measure, parsed by a published grammar."
+keywords = ["ucum", "units", "measurement", "no-std"]
+categories = ["science", "no-std", "parser-implementations"]
+include = ["src/**/*", "grammar/ucum.lalrpop", "ucum/**/*", "Cargo.toml", "LICENSE"]
+
+[dependencies]
+lalrpop-util = { version = "=0.23.2", default-features = false, features = ["lexer"] }
+once_cell = { version = "1.21", default-features = false, features = ["alloc", "race"] }
+thiserror = { version = "2.0", default-features = false }
+
+[dev-dependencies]
+num-bigint = "0.4.6"
+num-integer = "0.1.46"
+num-rational = "0.4.2"
+num-traits = "0.2.19"
+
+[lints]
+workspace = true
+
+[workspace]
+members = [".", "generator"]
+
+[workspace.lints.rust]
+missing_docs = "forbid"
+unconditional_recursion = "forbid"
+unreachable_patterns = "forbid"
+unused_must_use = "forbid"
+deprecated = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "forbid"
+bare_urls = "forbid"
+missing_crate_level_docs = "forbid"
+unescaped_backticks = "forbid"
+
+[workspace.lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+indexing_slicing = "deny"
+panic = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+arithmetic_side_effects = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
