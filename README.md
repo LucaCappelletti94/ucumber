@@ -3,7 +3,7 @@
 [![CI](https://github.com/LucaCappelletti94/ucumber/actions/workflows/rust.yml/badge.svg)](https://github.com/LucaCappelletti94/ucumber/actions/workflows/rust.yml)
 [![codecov](https://codecov.io/gh/LucaCappelletti94/ucumber/graph/badge.svg)](https://codecov.io/gh/LucaCappelletti94/ucumber)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/LucaCappelletti94/ucumber/blob/main/LICENSE)
-[![MSRV](https://img.shields.io/badge/rustc-1.99-orange.svg)](https://github.com/LucaCappelletti94/ucumber/blob/main/Cargo.toml)
+[![MSRV](https://img.shields.io/badge/rustc-1.88-orange.svg)](https://github.com/LucaCappelletti94/ucumber/blob/main/Cargo.toml)
 
 Units of the [Unified Code for Units of Measure](https://ucum.org), read by an [LR(1) grammar](https://github.com/LucaCappelletti94/ucumber/blob/main/grammar/ucum.lalrpop), in `no_std` with `alloc`.
 

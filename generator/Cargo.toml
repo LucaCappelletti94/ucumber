@@ -2,7 +2,7 @@
 name = "ucumber-generator"
 version = "0.0.0"
 edition = "2024"
-rust-version = "1.99"
+rust-version = "1.88"
 publish = false
 description = "Writes the parser and the unit table that ucumber commits."
 
