@@ -2,6 +2,7 @@
 #
 #   cargo +nightly fuzz run parse -- -dict=fuzz/ucum.dict
 #   cargo +nightly fuzz run convert -- -dict=fuzz/ucum.dict
+#   cargo +nightly fuzz run exact
 
 [package]
 name = "ucumber-fuzz"
@@ -14,6 +15,9 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+num-bigint = "0.4.6"
+num-rational = "0.4.2"
+num-traits = "0.2.19"
 ucumber = { path = ".." }
 
 [workspace]
@@ -30,5 +34,11 @@ doc = false
 [[bin]]
 name = "convert"
 path = "fuzz_targets/convert.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "exact"
+path = "fuzz_targets/exact.rs"
 test = false
 doc = false
