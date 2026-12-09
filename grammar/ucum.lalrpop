@@ -1,0 +1,58 @@
+// Case-sensitive UCUM 2.2 for LALRPOP, with tags naming the open points of plans/ucum-crate.md.
+use lalrpop_util::ParseError;
+use crate::grammar::{Exponent, Semantics, Sign};
+
+grammar<S>(semantics: &S) where S: Semantics;
+
+extern {
+    type Error = S::Error;
+}
+
+match {
+    // An empty class matches nothing and replaces the default skipping of whitespace (§3).
+    r"[a&&b]" => { },
+    // Digits only before a symbol character, brackets unnested (§5, §8).
+    r"[0-9]*([!#-'*,:-<>-Z\\^-z|~]|\[[!-Z\\^-~]*\])([!#-'*,:-<>-Z\\^-z|~]|\[[!-Z\\^-~]*\])*" => SYMBOL,
+    r"[1-9][0-9]*" => POSITIVE,
+    r"0[0-9]*" => ZERO,
+    r"\{[!-z|~]*\}" => ANNOTATION, // G6
+    ".",
+    "/",
+    "(",
+    ")",
+    "+",
+    "-",
+}
+
+pub Unit: S::Value = Chain<Leading>;
+
+Term: S::Value = Chain<Component>;
+
+Chain<Head>: S::Value = {
+    Head,
+    <left:Chain<Head>> "." <right:Component> =>? semantics.multiply(left, right).map_err(|error| ParseError::User { error }),
+    <left:Chain<Head>> "/" <right:Component> =>? semantics.divide(left, right).map_err(|error| ParseError::User { error }),
+};
+
+// G1
+Leading: S::Value = {
+    Component,
+    "/" <component:Component> =>? semantics.invert(component).map_err(|error| ParseError::User { error }),
+};
+
+Component: S::Value = {
+    <simple:Annotatable> ANNOTATION? => simple, // G8
+    ANNOTATION => semantics.unity(),
+    <digits:POSITIVE> ANNOTATION? =>? semantics.factor(digits).map_err(|error| ParseError::User { error }), // G2 G4 G5
+    "(" <term:Term> ")" ANNOTATION? =>? semantics.parenthesized(term).map_err(|error| ParseError::User { error }), // G3 G7
+};
+
+Annotatable: S::Value = <symbol:SYMBOL> <exponent:Exponent?> =>? semantics.simple(symbol, exponent).map_err(|error| ParseError::User { error });
+
+Exponent: Exponent<'input> = {
+    <digits:Digits> => Exponent { sign: Sign::Implicit, digits },
+    "+" <digits:Digits> => Exponent { sign: Sign::Plus, digits },
+    "-" <digits:Digits> => Exponent { sign: Sign::Minus, digits },
+};
+
+Digits: &'input str = { POSITIVE, ZERO };
