@@ -7,10 +7,13 @@ use lalrpop_util::ParseError;
 use once_cell::race::OnceBox;
 
 use crate::{
+    conversion::{self, ConversionError, Map},
+    exact::Rational,
     grammar::{Exponent, Semantics, Sign, UnitParser},
-    lookup::{self, Factor, Function, Scale},
+    lookup::{self, Function, Scale},
     natural::Natural,
     ratio::Ratio,
+    special::{Curve, Shape},
     table::ARBITRARY_DIMENSIONS,
 };
 
@@ -68,10 +71,10 @@ pub struct Unit {
 }
 
 /// The function of a special unit and the quantity its values count.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Special {
     function: Function,
-    argument: &'static Factor,
+    argument: Ratio,
 }
 
 impl Unit {
@@ -88,6 +91,48 @@ impl Unit {
     #[must_use]
     pub fn is_ratio_scale(&self) -> bool {
         self.special.is_none()
+    }
+
+    /// Converts a value of this unit into the target unit. Units on a ratio
+    /// scale, `Cel`, `[degF]` and `[degRe]` convert exactly and round once to
+    /// the nearest `f64`. The functions of the other special units are
+    /// computed with `libm`.
+    ///
+    /// # Errors
+    ///
+    /// [`ConversionError::Incommensurable`] when the units measure different
+    /// kinds of quantity, [`ConversionError::NotFinite`] for an infinite or
+    /// NaN value, [`ConversionError::Domain`] for a value outside the domain
+    /// of a special unit's function, and [`ConversionError::Range`] when the
+    /// result lies beyond the range of `f64`.
+    pub fn convert(&self, value: f64, target: &Self) -> Result<f64, ConversionError> {
+        if !self.is_commensurable(target) {
+            return Err(ConversionError::Incommensurable);
+        }
+        if !value.is_finite() {
+            return Err(ConversionError::NotFinite);
+        }
+        conversion::convert(value, &self.map(), &target.map())
+    }
+
+    /// How the unit maps its values to quantities in the base units.
+    fn map(&self) -> Map {
+        let scale = Rational::from_ratio(&self.factor);
+        let Some(Special { function, argument }) = &self.special else {
+            return Map::Affine { scale, offset: Rational::zero() };
+        };
+        let argument = Rational::from_ratio(argument);
+        match function.shape() {
+            Shape::Affine { hundredths } => {
+                let offset = Rational::from_fraction(hundredths, 100);
+                Map::Affine { scale: argument.mul(&scale), offset: argument.mul(&offset) }
+            }
+            // The tangent is taken of the angle in radians (M4).
+            Shape::Curve(Curve::Tangent) => {
+                Map::Curve { curve: Curve::Tangent, prefix: scale, argument: Rational::one() }
+            }
+            Shape::Curve(curve) => Map::Curve { curve, prefix: scale, argument },
+        }
     }
 }
 
@@ -207,7 +252,10 @@ impl Semantics for Reader<'_> {
         let special = match &atom.scale {
             Scale::Ratio => None,
             Scale::Special { function, argument } => {
-                Some(Special { function: *function, argument })
+                Some(Special {
+                    function: *function,
+                    argument: Ratio::from_factor(argument).ok_or(UnitError::Factor)?,
+                })
             }
         };
         let term = Term { factor, exponents, special };

@@ -33,6 +33,16 @@ impl Ratio {
         Self { numerator: self.denominator, denominator: self.numerator }
     }
 
+    /// The numerator.
+    pub(crate) fn numerator(&self) -> &Natural {
+        &self.numerator
+    }
+
+    /// The denominator.
+    pub(crate) fn denominator(&self) -> &Natural {
+        &self.denominator
+    }
+
     /// The product in lowest terms, unless a term reaches 2^4096.
     pub(crate) fn checked_mul(&self, other: &Self) -> Option<Self> {
         let left = self.numerator.gcd(&other.denominator);

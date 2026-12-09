@@ -1,5 +1,5 @@
-//! Natural numbers below 2^4096 held without allocation, the numerators and
-//! denominators of factors (M3).
+//! Natural numbers below 2^(64 · `LIMBS`) held without allocation. Factors
+//! hold theirs below 2^4096 (M3), and conversions multiply them in wider ones.
 
 use core::{
     cmp::Ordering,
@@ -7,19 +7,19 @@ use core::{
     mem::swap,
 };
 
-/// The number of 64-bit limbs of a natural number.
-pub(crate) const LIMBS: usize = 64;
+/// The number of 64-bit limbs of the numerator and the denominator of a factor.
+pub(crate) const FACTOR_LIMBS: usize = 64;
 
-/// A natural number below 2^4096.
+/// A natural number below 2^(64 · `LIMBS`).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Natural {
+pub(crate) struct Natural<const LIMBS: usize = FACTOR_LIMBS> {
     /// Little-endian limbs, zero from `length` on.
     limbs: [u64; LIMBS],
     /// The number of limbs up to the highest nonzero one.
     length: usize,
 }
 
-impl Natural {
+impl<const LIMBS: usize> Natural<LIMBS> {
     /// Zero.
     pub(crate) const ZERO: Self = Self { limbs: [0; LIMBS], length: 0 };
 
@@ -33,7 +33,7 @@ impl Natural {
         natural
     }
 
-    /// The natural number of little-endian limbs, if it is below 2^4096.
+    /// The natural number of little-endian limbs, if it fits.
     pub(crate) fn from_limbs(limbs: &[u64]) -> Option<Self> {
         let mut natural = Self::ZERO;
         let mut source = limbs.iter();
@@ -47,7 +47,7 @@ impl Natural {
         Some(natural)
     }
 
-    /// The natural number written in decimal digits, if it is below 2^4096.
+    /// The natural number written in decimal digits, if it fits.
     pub(crate) fn from_decimal(digits: &str) -> Option<Self> {
         /// The most decimal digits a limb always holds.
         const CHUNK: usize = 19;
@@ -62,6 +62,26 @@ impl Natural {
             natural.multiply_add(multiplier, value)?;
         }
         (!digits.is_empty()).then_some(natural)
+    }
+
+    /// The same number with `WIDER` limbs, which hold it when `WIDER` is at
+    /// least `LIMBS`.
+    pub(crate) fn widen<const WIDER: usize>(&self) -> Natural<WIDER> {
+        let mut wide = Natural::<WIDER>::ZERO;
+        for (target, limb) in wide.limbs.iter_mut().zip(self.limbs()) {
+            *target = *limb;
+        }
+        wide.normalize();
+        wide
+    }
+
+    /// The number of bits up to the highest one.
+    pub(crate) fn bits(&self) -> u32 {
+        let Some(top) = self.limbs().last() else { return 0 };
+        let lower = u32::try_from(self.length.saturating_sub(1)).unwrap_or(u32::MAX);
+        lower
+            .saturating_mul(u64::BITS)
+            .saturating_add(u64::BITS.saturating_sub(top.leading_zeros()))
     }
 
     /// The limbs up to the highest nonzero one.
@@ -80,11 +100,21 @@ impl Natural {
     }
 
     fn normalize(&mut self) {
-        self.length = self.limbs.iter().rev().skip_while(|limb| **limb == 0).count();
+        self.normalize_below(LIMBS);
     }
 
-    /// Multiplies by `multiplier` and adds `addend`, unless the result
-    /// reaches 2^4096.
+    /// Sets the length, given that the limbs from `bound` on are zero.
+    fn normalize_below(&mut self, bound: usize) {
+        self.length = self
+            .limbs
+            .iter()
+            .take(bound)
+            .rposition(|limb| *limb != 0)
+            .map_or(0, |position| position.saturating_add(1));
+    }
+
+    /// Multiplies by `multiplier` and adds `addend`, unless the result does
+    /// not fit.
     fn multiply_add(&mut self, multiplier: u64, addend: u64) -> Option<()> {
         let mut carry = addend;
         for limb in self.limbs.iter_mut().take(self.length) {
@@ -93,29 +123,57 @@ impl Natural {
         if carry != 0 {
             *self.limbs.get_mut(self.length)? = carry;
         }
-        self.normalize();
+        self.normalize_below(self.length.saturating_add(1));
         Some(())
     }
 
-    /// The product, unless it reaches 2^4096.
-    pub(crate) fn checked_mul(&self, other: &Self) -> Option<Self> {
+    /// The product modulo 2^(64 · `LIMBS`), and whether it reaches that.
+    fn overflowing_mul(&self, other: &Self) -> (Self, bool) {
         let mut product = Self::ZERO;
-        for (offset, left) in self.limbs().iter().enumerate() {
+        let mut overflow = false;
+        for (offset, left) in self.limbs().iter().enumerate().filter(|(_, left)| **left != 0) {
             let mut slots = product.limbs.iter_mut().skip(offset);
             let mut carry = 0;
             for right in other.limbs() {
-                let slot = slots.next()?;
+                let Some(slot) = slots.next() else {
+                    overflow = true;
+                    break;
+                };
                 (*slot, carry) = left.carrying_mul_add(*right, *slot, carry);
             }
             if carry != 0 {
-                *slots.next()? = carry;
+                match slots.next() {
+                    Some(slot) => *slot = carry,
+                    None => overflow = true,
+                }
             }
         }
-        product.normalize();
-        Some(product)
+        product.normalize_below(self.length.saturating_add(other.length));
+        (product, overflow)
     }
 
-    /// The power, unless it reaches 2^4096.
+    /// The product, unless it does not fit.
+    pub(crate) fn checked_mul(&self, other: &Self) -> Option<Self> {
+        let (product, overflow) = self.overflowing_mul(other);
+        (!overflow).then_some(product)
+    }
+
+    /// The product, dropping what reaches 2^(64 · `LIMBS`).
+    pub(crate) fn wrapping_mul(&self, other: &Self) -> Self {
+        self.overflowing_mul(other).0
+    }
+
+    /// Adds a number, dropping what reaches 2^(64 · `LIMBS`).
+    pub(crate) fn add(&mut self, other: &Self) {
+        let bound = self.length.max(other.length).saturating_add(1);
+        let mut carry = false;
+        for (limb, right) in self.limbs.iter_mut().zip(other.limbs.iter()).take(bound) {
+            (*limb, carry) = limb.carrying_add(*right, carry);
+        }
+        self.normalize_below(bound);
+    }
+
+    /// The power, unless it does not fit.
     pub(crate) fn checked_pow(&self, exponent: u8) -> Option<Self> {
         let mut power = Self::from_u64(1);
         let mut square = self.clone();
@@ -144,30 +202,32 @@ impl Natural {
     }
 
     /// Divides by 2^`bits`, dropping the remainder.
-    fn shift_right(&mut self, bits: u32) {
+    pub(crate) fn shift_right(&mut self, bits: u32) {
         let limbs = usize::try_from(bits / u64::BITS).unwrap_or(LIMBS);
         let bits = bits % u64::BITS;
+        let bound = self.length.saturating_sub(limbs);
         let mut shifted = [0; LIMBS];
         let lower = self.limbs.iter().skip(limbs);
         let upper = self.limbs.iter().skip(limbs.saturating_add(1)).chain(repeat(&0));
-        for (target, (low, high)) in shifted.iter_mut().zip(lower.zip(upper)) {
+        for (target, (low, high)) in shifted.iter_mut().zip(lower.zip(upper)).take(bound) {
             let pair = (u128::from(*high) << u64::BITS) | u128::from(*low);
             // Bits `bits` to `bits + 63` of the pair, the higher ones shifted
             // out of the u128.
             *target = ((pair << u64::BITS.wrapping_sub(bits)) >> u64::BITS) as u64;
         }
         self.limbs = shifted;
-        self.normalize();
+        self.normalize_below(bound);
     }
 
-    /// Multiplies by 2^`bits`, dropping what reaches 2^4096.
-    fn shift_left(&mut self, bits: u32) {
+    /// Multiplies by 2^`bits`, dropping what reaches 2^(64 · `LIMBS`).
+    pub(crate) fn shift_left(&mut self, bits: u32) {
         let limbs = usize::try_from(bits / u64::BITS).unwrap_or(LIMBS);
         let bits = bits % u64::BITS;
+        let sources = self.length.saturating_add(1);
         let mut shifted = [0; LIMBS];
         let lower = once(&0).chain(self.limbs.iter());
         for (target, (low, high)) in
-            shifted.iter_mut().skip(limbs).zip(lower.zip(self.limbs.iter()))
+            shifted.iter_mut().skip(limbs).zip(lower.zip(self.limbs.iter())).take(sources)
         {
             let pair = (u128::from(*high) << u64::BITS) | u128::from(*low);
             // Bits `64 - bits` to `127 - bits` of the pair, the higher ones
@@ -175,17 +235,17 @@ impl Natural {
             *target = ((pair << bits) >> u64::BITS) as u64;
         }
         self.limbs = shifted;
-        self.normalize();
+        self.normalize_below(limbs.saturating_add(sources));
     }
 
     /// Subtracts a number no larger than this one.
-    fn subtract(&mut self, other: &Self) {
+    pub(crate) fn subtract(&mut self, other: &Self) {
         let mut borrow = false;
         let subtrahend = other.limbs().iter().chain(repeat(&0));
         for (limb, right) in self.limbs.iter_mut().take(self.length).zip(subtrahend) {
             (*limb, borrow) = limb.borrowing_sub(*right, borrow);
         }
-        self.normalize();
+        self.normalize_below(self.length);
     }
 
     /// The greatest common divisor, by the binary algorithm.
@@ -250,7 +310,7 @@ impl Natural {
     }
 }
 
-impl Ord for Natural {
+impl<const LIMBS: usize> Ord for Natural<LIMBS> {
     fn cmp(&self, other: &Self) -> Ordering {
         self.length
             .cmp(&other.length)
@@ -258,7 +318,7 @@ impl Ord for Natural {
     }
 }
 
-impl PartialOrd for Natural {
+impl<const LIMBS: usize> PartialOrd for Natural<LIMBS> {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
@@ -292,7 +352,9 @@ mod tests {
     use num_integer::Integer;
     use num_traits::{One, Zero};
 
-    use super::{LIMBS, Natural};
+    use super::FACTOR_LIMBS as LIMBS;
+
+    type Natural = super::Natural<LIMBS>;
 
     fn big(natural: &Natural) -> BigUint {
         natural.limbs().iter().rev().fold(BigUint::zero(), |big, limb| (big << 64) + limb)
