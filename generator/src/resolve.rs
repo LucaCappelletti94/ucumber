@@ -246,8 +246,7 @@ pub fn resolve(
             Definition::Ratio { value, unit } if atom.arbitrary && value == "1" && unit == "1" => {
                 let arbitrary = arbitrary_dimensions
                     .next()
-                    .map(|index| BTreeMap::from([(index, 1)]))
-                    .unwrap_or_default();
+                    .map_or_else(BTreeMap::new, |index| BTreeMap::from([(index, 1)]));
                 Quantity { arbitrary, ..Quantity::number(BigRational::one()) }
             }
             Definition::Ratio { .. } | Definition::Special { .. } => continue,
