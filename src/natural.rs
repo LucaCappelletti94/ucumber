@@ -118,7 +118,7 @@ impl<const LIMBS: usize> Natural<LIMBS> {
     fn multiply_add(&mut self, multiplier: u64, addend: u64) -> Option<()> {
         let mut carry = addend;
         for limb in self.limbs.iter_mut().take(self.length) {
-            (*limb, carry) = limb.carrying_mul(multiplier, carry);
+            (*limb, carry) = multiply_limbs(*limb, multiplier, 0, carry);
         }
         if carry != 0 {
             *self.limbs.get_mut(self.length)? = carry;
@@ -139,7 +139,7 @@ impl<const LIMBS: usize> Natural<LIMBS> {
                     overflow = true;
                     break;
                 };
-                (*slot, carry) = left.carrying_mul_add(*right, *slot, carry);
+                (*slot, carry) = multiply_limbs(*left, *right, *slot, carry);
             }
             if carry != 0 {
                 match slots.next() {
@@ -168,7 +168,7 @@ impl<const LIMBS: usize> Natural<LIMBS> {
         let bound = self.length.max(other.length).saturating_add(1);
         let mut carry = false;
         for (limb, right) in self.limbs.iter_mut().zip(other.limbs.iter()).take(bound) {
-            (*limb, carry) = limb.carrying_add(*right, carry);
+            (*limb, carry) = add_limbs(*limb, *right, carry);
         }
         self.normalize_below(bound);
     }
@@ -243,7 +243,7 @@ impl<const LIMBS: usize> Natural<LIMBS> {
         let mut borrow = false;
         let subtrahend = other.limbs().iter().chain(repeat(&0));
         for (limb, right) in self.limbs.iter_mut().take(self.length).zip(subtrahend) {
-            (*limb, borrow) = limb.borrowing_sub(*right, borrow);
+            (*limb, borrow) = subtract_limbs(*limb, *right, borrow);
         }
         self.normalize_below(self.length);
     }
@@ -295,13 +295,13 @@ impl<const LIMBS: usize> Natural<LIMBS> {
             let Some(first) = slots.next() else { break };
             *digit = first.wrapping_mul(inverse);
             *first = 0;
-            let (_, mut carry) = first_divisor.carrying_mul(*digit, 0);
+            let (_, mut carry) = multiply_limbs(first_divisor, *digit, 0, 0);
             let mut borrow = false;
             for (slot, divisor_limb) in
                 slots.zip(odd_divisor.limbs().iter().skip(1).chain(repeat(&0)))
             {
-                let (low, high) = divisor_limb.carrying_mul(*digit, carry);
-                (*slot, borrow) = slot.borrowing_sub(low, borrow);
+                let (low, high) = multiply_limbs(*divisor_limb, *digit, 0, carry);
+                (*slot, borrow) = subtract_limbs(*slot, low, borrow);
                 carry = high;
             }
         }
@@ -322,6 +322,30 @@ impl<const LIMBS: usize> PartialOrd for Natural<LIMBS> {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
+}
+
+/// `left · right + addend + carry` as the low and the high limb. The sum
+/// stays below 2^128.
+fn multiply_limbs(left: u64, right: u64, addend: u64, carry: u64) -> (u64, u64) {
+    let wide = u128::from(left)
+        .wrapping_mul(u128::from(right))
+        .wrapping_add(u128::from(addend))
+        .wrapping_add(u128::from(carry));
+    (((wide << u64::BITS) >> u64::BITS) as u64, (wide >> u64::BITS) as u64)
+}
+
+/// `left + right + carry` modulo 2^64, and whether it reaches 2^64.
+fn add_limbs(left: u64, right: u64, carry: bool) -> (u64, bool) {
+    let (sum, first) = left.overflowing_add(right);
+    let (sum, second) = sum.overflowing_add(u64::from(carry));
+    (sum, first || second)
+}
+
+/// `left - right - borrow` modulo 2^64, and whether it falls below zero.
+fn subtract_limbs(left: u64, right: u64, borrow: bool) -> (u64, bool) {
+    let (difference, first) = left.overflowing_sub(right);
+    let (difference, second) = difference.overflowing_sub(u64::from(borrow));
+    (difference, first || second)
 }
 
 /// The greatest common divisor of two odd numbers.
