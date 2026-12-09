@@ -10,6 +10,8 @@ mod lookup;
 mod natural;
 mod ratio;
 mod special;
+#[cfg(feature = "diesel")]
+pub mod sql;
 #[cfg(feature = "diesel-sqlite")]
 pub mod sqlite;
 #[rustfmt::skip]

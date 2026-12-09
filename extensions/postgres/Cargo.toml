@@ -19,13 +19,20 @@ pg17 = ["pgrx/pg17", "pgrx-tests/pg17"]
 pg18 = ["pgrx/pg18", "pgrx-tests/pg18"]
 pg19 = ["pgrx/pg19", "pgrx-tests/pg19"]
 pg_test = []
+diesel_test = []
 
 [dependencies]
 pgrx = "=0.20.1"
 ucumber = { path = "../.." }
 
 [dev-dependencies]
+diesel = { version = "2.4.1", default-features = false, features = ["postgres"] }
 pgrx-tests = "=0.20.1"
+ucumber = { path = "../..", features = ["diesel"] }
+
+[[test]]
+name = "diesel"
+required-features = ["diesel_test"]
 
 [profile.dev]
 panic = "unwind"

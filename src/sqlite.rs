@@ -6,35 +6,16 @@ use diesel::{
     deserialize::{self, FromSql},
     result::QueryResult,
     serialize::{self, Output, ToSql},
-    sql_types::{Bool, Double, Nullable, Text},
+    sql_types::Text,
     sqlite::{Sqlite, SqliteConnection, SqliteFunctionBehavior, SqliteType, SqliteValue},
 };
 
-use crate::{ConversionError, Unit, UnitError};
-
-#[diesel::declare_sql_function]
-extern "SQL" {
-    /// Whether a text is a unit, and SQL `NULL` for `NULL`.
-    fn ucum_is_valid(text: Nullable<Text>) -> Nullable<Bool>;
-
-    /// Whether a text is a unit in its [strict spelling](Unit::is_strict),
-    /// false for text that is no unit, and SQL `NULL` for `NULL`.
-    fn ucum_is_strict(text: Nullable<Text>) -> Nullable<Bool>;
-
-    /// Whether two units are [commensurable](Unit::is_commensurable), and SQL
-    /// `NULL` when either is `NULL`. A text that is no unit raises its
-    /// [`UnitError`].
-    fn ucum_is_commensurable(left: Nullable<Text>, right: Nullable<Text>) -> Nullable<Bool>;
-
-    /// A value [converted](Unit::convert) from one unit to another, and SQL
-    /// `NULL` when any argument is `NULL`. A text that is no unit raises its
-    /// [`UnitError`], a value that does not convert its [`ConversionError`].
-    fn ucum_convert(
-        value: Nullable<Double>,
-        from: Nullable<Text>,
-        to: Nullable<Text>,
-    ) -> Nullable<Double>;
-}
+use crate::{
+    ConversionError, Unit, UnitError,
+    sql::{
+        ucum_convert_utils, ucum_is_commensurable_utils, ucum_is_strict_utils, ucum_is_valid_utils,
+    },
+};
 
 /// Reads a `TEXT` argument and refuses every other storage class.
 fn read_text<'value>(

@@ -8,8 +8,9 @@ use diesel::{
     prelude::*,
     sql_types::{Double, Nullable, Text},
 };
-use ucumber::sqlite::{
-    register, ucum_convert, ucum_is_commensurable, ucum_is_strict, ucum_is_valid,
+use ucumber::{
+    sql::{ucum_convert, ucum_is_commensurable, ucum_is_strict, ucum_is_valid},
+    sqlite::register,
 };
 
 diesel::table! {
