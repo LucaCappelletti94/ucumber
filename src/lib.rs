@@ -1,5 +1,4 @@
-//! Units of the Unified Code for Units of Measure, parsed by the grammar in
-//! `grammar/ucum.lalrpop`.
+#![doc = include_str!("../README.md")]
 #![cfg_attr(not(test), no_std)]
 
 extern crate alloc;

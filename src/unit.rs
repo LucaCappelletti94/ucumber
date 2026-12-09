@@ -134,30 +134,48 @@ impl Unit {
             Shape::Curve(curve) => Map::Curve { curve, prefix: scale, argument },
         }
     }
+
+    /// Whether a text is a unit in the strict spelling, which writes no `+`
+    /// before an exponent, no leading zero in one, neither the exponent 0 nor
+    /// 1, and no parentheses around a single component. `m2`, `m-1` and
+    /// `kg/(m.s2)` are strict, while `m+2`, `m02`, `m1`, `m0` and `(m)` are
+    /// not.
+    ///
+    /// # Errors
+    ///
+    /// The [`UnitError`] of a text that is no unit.
+    pub fn is_strict(text: &str) -> Result<bool, UnitError> {
+        Ok(read(text)?.strict)
+    }
 }
 
 impl FromStr for Unit {
     type Err = UnitError;
 
     fn from_str(text: &str) -> Result<Self, UnitError> {
-        if text.len() > MAXIMUM_LENGTH {
-            return Err(UnitError::TooLong { length: text.len() });
-        }
-        let reader = Reader { text };
-        let parser = PARSER.get_or_init(|| Box::new(UnitParser::new()));
-        let term = parser.parse(&reader, text).map_err(|error| {
-            match error {
-                ParseError::InvalidToken { location }
-                | ParseError::UnrecognizedEof { location, .. } => {
-                    UnitError::Syntax { offset: location }
-                }
-                ParseError::UnrecognizedToken { token: (offset, _, _), .. }
-                | ParseError::ExtraToken { token: (offset, _, _) } => UnitError::Syntax { offset },
-                ParseError::User { error } => error,
-            }
-        })?;
+        let term = read(text)?;
         Ok(Self { factor: term.factor, exponents: term.exponents, special: term.special })
     }
+}
+
+/// Reads a text with the grammar and the table.
+fn read(text: &str) -> Result<Term, UnitError> {
+    if text.len() > MAXIMUM_LENGTH {
+        return Err(UnitError::TooLong { length: text.len() });
+    }
+    let reader = Reader { text };
+    let parser = PARSER.get_or_init(|| Box::new(UnitParser::new()));
+    parser.parse(&reader, text).map_err(|error| {
+        match error {
+            ParseError::InvalidToken { location }
+            | ParseError::UnrecognizedEof { location, .. } => {
+                UnitError::Syntax { offset: location }
+            }
+            ParseError::UnrecognizedToken { token: (offset, _, _), .. }
+            | ParseError::ExtraToken { token: (offset, _, _) } => UnitError::Syntax { offset },
+            ParseError::User { error } => error,
+        }
+    })
 }
 
 /// What a term of the grammar reduces to.
@@ -166,11 +184,21 @@ struct Term {
     factor: Ratio,
     exponents: Exponents,
     special: Option<Special>,
+    /// Whether the term is written in the strict spelling.
+    strict: bool,
+    /// Whether the term is a product or a quotient.
+    product: bool,
 }
 
 impl Term {
     fn number(factor: Ratio) -> Self {
-        Self { factor, exponents: [0; 7 + ARBITRARY_DIMENSIONS], special: None }
+        Self {
+            factor,
+            exponents: [0; 7 + ARBITRARY_DIMENSIONS],
+            special: None,
+            strict: true,
+            product: false,
+        }
     }
 
     fn power(self, exponent: i8) -> Result<Self, UnitError> {
@@ -182,6 +210,7 @@ impl Term {
             factor: self.factor.checked_pow(exponent).ok_or(UnitError::Factor)?,
             exponents,
             special: None,
+            ..self
         })
     }
 
@@ -197,6 +226,8 @@ impl Term {
             factor: self.factor.checked_mul(&other.factor).ok_or(UnitError::Factor)?,
             exponents,
             special: None,
+            strict: self.strict && other.strict,
+            product: true,
         })
     }
 
@@ -258,14 +289,19 @@ impl Semantics for Reader<'_> {
                 })
             }
         };
-        let term = Term { factor, exponents, special };
+        let term = Term { factor, exponents, special, strict: true, product: false };
         let Some(Exponent { sign, digits }) = exponent else { return Ok(term) };
         if term.special.is_some() {
             return Err(UnitError::Special);
         }
         let magnitude = digits.parse::<i8>().map_err(|_| UnitError::Exponent)?;
         let exponent = if sign == Sign::Minus { magnitude.checked_neg() } else { Some(magnitude) };
-        term.power(exponent.ok_or(UnitError::Exponent)?)
+        let mut term = term.power(exponent.ok_or(UnitError::Exponent)?)?;
+        // A leading zero writes either the exponent 0 or a padded one.
+        term.strict = sign != Sign::Plus
+            && !digits.starts_with('0')
+            && (magnitude != 1 || sign == Sign::Minus);
+        Ok(term)
     }
 
     fn factor(&self, digits: &str) -> Result<Term, UnitError> {
@@ -278,7 +314,7 @@ impl Semantics for Reader<'_> {
     }
 
     fn parenthesized(&self, term: Term) -> Result<Term, UnitError> {
-        Ok(term)
+        Ok(Term { strict: term.strict && term.product, product: false, ..term })
     }
 
     fn invert(&self, value: Term) -> Result<Term, UnitError> {
@@ -376,5 +412,36 @@ mod tests {
         assert_eq!(error("m-100.m-27.m-1"), UnitError::Exponent);
         assert_eq!(error("(m100.m27)2"), UnitError::Syntax { offset: 10 });
         assert!("[pi]19".parse::<Unit>().is_ok());
+    }
+
+    #[test]
+    fn the_strict_spelling_refuses_signs_zeros_unit_exponents_and_lone_parentheses() {
+        for text in [
+            "m2",
+            "m-1",
+            "m-2",
+            "m10",
+            "/s",
+            "kg/(m.s2)",
+            "(m.s)",
+            "m.s",
+            "10*3",
+            "10*-3",
+            "{cells}",
+            "mCel",
+            "m{a}",
+            "(m.s){a}",
+            "4.m",
+        ] {
+            assert_eq!(Unit::is_strict(text), Ok(true), "{text}");
+        }
+        for text in [
+            "m+2", "m02", "m-02", "m1", "m+1", "m01", "m0", "m-0", "m00", "(m)", "((m))",
+            "((m.s))", "kg/(m)", "(10)", "({a})", "(m){a}", "m.s+2", "(m2).s",
+        ] {
+            assert_eq!(Unit::is_strict(text), Ok(false), "{text}");
+        }
+        assert_eq!(Unit::is_strict("m.foo"), Err(UnitError::UnknownSymbol { start: 2, end: 5 }));
+        assert_eq!(unit("m+2"), unit("m2"));
     }
 }
