@@ -65,8 +65,8 @@ impl Rational {
     pub(crate) fn from_ratio(ratio: &Ratio) -> Self {
         Self {
             negative: false,
-            numerator: ratio.numerator().widen(),
-            denominator: ratio.denominator().widen(),
+            numerator: ratio.numerator(),
+            denominator: ratio.denominator(),
             exponent: 0,
         }
     }

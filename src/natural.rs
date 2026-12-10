@@ -333,6 +333,15 @@ fn subtract_limbs(left: u64, right: u64, borrow: bool) -> (u64, bool) {
     (difference, first || second)
 }
 
+/// The greatest common divisor, by the binary algorithm.
+pub(crate) fn gcd_limb(left: u64, right: u64) -> u64 {
+    if left == 0 || right == 0 {
+        return left | right;
+    }
+    let common = (left | right).trailing_zeros();
+    odd_gcd(left >> left.trailing_zeros(), right >> right.trailing_zeros()) << common
+}
+
 /// The greatest common divisor of two odd numbers.
 fn odd_gcd(mut left: u64, mut right: u64) -> u64 {
     while left != right {

@@ -9,7 +9,7 @@ use std::{
 
 use crate::{
     essence::Essence,
-    grammar::{Exponent, Semantics, UnitParser},
+    grammar::{Exponent, Semantics, Tokens, UnitParser},
 };
 
 /// The prefix and atom a simple unit is spelled with, as indices into the
@@ -80,7 +80,9 @@ pub fn simple_units(essence: &Essence) -> Result<BTreeMap<Cow<'_, str>, Spelling
         if let ControlFlow::Break(violation) = characters(symbol) {
             violations.push(violation);
         }
-        if parser.parse(&Recorder, symbol).ok().flatten().as_deref() != Some(symbol.as_ref()) {
+        if parser.parse(&Recorder, Tokens::new(symbol)).ok().flatten().as_deref()
+            != Some(symbol.as_ref())
+        {
             violations.push(Violation::NotOneSymbol { symbol: symbol.to_string() });
         }
     }

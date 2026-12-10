@@ -1,24 +1,19 @@
 //! Units read from text through the grammar and the table.
 
-use alloc::boxed::Box;
 use core::str::FromStr;
 
 use lalrpop_util::ParseError;
-use once_cell::race::OnceBox;
 
 use crate::{
     conversion::{self, ConversionError, Map},
     exact::Rational,
-    grammar::{Exponent, Semantics, Sign, UnitParser},
+    grammar::{Exponent, Semantics, Sign, Tokens, UnitParser},
     lookup::{self, Function, Scale},
     natural::Natural,
     ratio::Ratio,
     special::{Curve, Shape},
     table::ARBITRARY_DIMENSIONS,
 };
-
-/// The parser, whose lexer takes longer to build than a unit takes to read.
-static PARSER: OnceBox<UnitParser> = OnceBox::new();
 
 /// The longest text read as a unit, in bytes (M3).
 pub const MAXIMUM_LENGTH: usize = 256;
@@ -164,8 +159,7 @@ fn read(text: &str) -> Result<Term, UnitError> {
         return Err(UnitError::TooLong { length: text.len() });
     }
     let reader = Reader { text };
-    let parser = PARSER.get_or_init(|| Box::new(UnitParser::new()));
-    parser.parse(&reader, text).map_err(|error| {
+    UnitParser::new().parse(&reader, Tokens::new(text)).map_err(|error| {
         match error {
             ParseError::InvalidToken { location }
             | ParseError::UnrecognizedEof { location, .. } => {
