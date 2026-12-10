@@ -46,9 +46,12 @@ const ATOMS: [&str; 37] = [
     "bit", "By", "K", "C",
 ];
 
+/// A fraction as its numerator and denominator.
+type Fraction = (i64, i64);
+
 /// Temperature scales, with the offset and the scale of
 /// `kelvin = (value + offset) · scale`.
-const TEMPERATURES: [(&str, (i64, i64), (i64, i64)); 7] = [
+const TEMPERATURES: [(&str, Fraction, Fraction); 7] = [
     ("K", (0, 1), (1, 1)),
     ("mK", (0, 1), (1, 1000)),
     ("kK", (0, 1), (1000, 1)),
@@ -58,7 +61,7 @@ const TEMPERATURES: [(&str, (i64, i64), (i64, i64)); 7] = [
     ("[degRe]", (21852, 100), (5, 4)),
 ];
 
-fn fraction((numerator, denominator): (i64, i64)) -> BigRational {
+fn fraction((numerator, denominator): Fraction) -> BigRational {
     BigRational::new(numerator.into(), denominator.into())
 }
 
