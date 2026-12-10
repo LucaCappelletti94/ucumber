@@ -39,7 +39,8 @@ pub fn split(grammar: &str) -> anyhow::Result<Split> {
     let entries = entries(body)?;
     let terminals: Vec<&str> =
         entries.iter().filter_map(|entry| entry.terminal.as_deref()).collect();
-    Ok(Split { grammar: declare(head, tail, &terminals)?, tokens: tokens(&entries, &terminals)? })
+    let tokens = render(&automaton(&entries)?, &terminals)?;
+    Ok(Split { grammar: declare(head, tail, &terminals)?, tokens })
 }
 
 /// Reads the entries of a `match` block.
@@ -111,8 +112,17 @@ fn declare(head: &str, tail: &str, terminals: &[&str]) -> anyhow::Result<String>
     Ok(declared)
 }
 
-/// Writes the automaton that reads the longest token at an offset.
-fn tokens(entries: &[Entry], terminals: &[&str]) -> anyhow::Result<String> {
+/// The automaton that reads the longest token at an offset, its state 0
+/// reading nothing more and its state 1 starting a token.
+struct Lexer {
+    /// The state after each state reads each byte.
+    rows: Vec<Vec<usize>>,
+    /// The terminal that ends at each state.
+    accepts: Vec<Option<u8>>,
+}
+
+/// Builds the automaton of the entries of a `match` block.
+fn automaton(entries: &[Entry]) -> anyhow::Result<Lexer> {
     let patterns: Vec<&str> = entries.iter().map(|entry| entry.pattern.as_str()).collect();
     let dfa = dense::Builder::new()
         .configure(
@@ -201,9 +211,9 @@ fn tokens(entries: &[Entry], terminals: &[&str]) -> anyhow::Result<String> {
         rows.push(row);
         accepted.push(accepts.get(&state).copied().flatten());
     }
-    let (rows, accepted) = minimize(&rows, &accepted);
+    let (rows, accepts) = minimize(&rows, &accepted);
     ensure!(rows.len() <= 256, "the lexer has {} states, more than 256", rows.len());
-    render(&rows, &accepted, terminals)
+    Ok(Lexer { rows, accepts })
 }
 
 /// Merges the states no text tells apart, keeping state 0 dead and state 1
@@ -245,13 +255,10 @@ fn number<Key: Ord>(keys: impl Iterator<Item = Key>) -> (Vec<usize>, usize) {
     (numbers, seen.len())
 }
 
-/// Writes the rows of the automaton over classes of bytes no state tells
+/// Writes the rows of an automaton over classes of bytes no state tells
 /// apart, with the index of every terminal.
-fn render(
-    rows: &[Vec<usize>],
-    accepts: &[Option<u8>],
-    terminals: &[&str],
-) -> anyhow::Result<String> {
+fn render(automaton: &Lexer, terminals: &[&str]) -> anyhow::Result<String> {
+    let Lexer { rows, accepts } = automaton;
     let mut columns = Vec::<Vec<usize>>::new();
     let mut classes = Vec::with_capacity(256);
     for byte in 0..256 {
@@ -308,4 +315,85 @@ fn render(
     }
     source.push_str("];\n");
     Ok(source)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Lexer, automaton, entries, split};
+
+    impl Lexer {
+        /// The terminal and the length of the longest token starting `text`.
+        fn longest(&self, text: &str) -> Option<(u8, usize)> {
+            let mut state = 1;
+            let mut longest = None;
+            for (length, byte) in (1..).zip(text.bytes()) {
+                state = self.rows[state][usize::from(byte)];
+                if state == 0 {
+                    break;
+                }
+                if let Some(terminal) = self.accepts[state] {
+                    longest = Some((terminal, length));
+                }
+            }
+            longest
+        }
+    }
+
+    fn lexer(block: &str) -> anyhow::Result<Lexer> {
+        automaton(&entries(block)?)
+    }
+
+    fn refusal(block: &str) -> String {
+        lexer(block).err().map(|error| error.to_string()).unwrap_or_default()
+    }
+
+    #[test]
+    fn the_longest_token_wins() {
+        let lexer = lexer(
+            r#"
+            // Digits alone or before letters.
+            r"[0-9]+" => NUMBER,
+            r"[0-9]*[a-z]+" => WORD,
+            r"[a&&b]" => { },
+            ".",
+            "..",
+            "#,
+        )
+        .unwrap();
+        assert_eq!(lexer.longest("12"), Some((0, 2)));
+        assert_eq!(lexer.longest("12ab.c"), Some((1, 4)));
+        assert_eq!(lexer.longest("..."), Some((3, 2)));
+        assert_eq!(lexer.longest(".a"), Some((2, 1)));
+        assert_eq!(lexer.longest("-1"), None);
+    }
+
+    #[test]
+    fn states_no_text_tells_apart_are_one() {
+        assert_eq!(lexer(r#"r"ab|cb" => WORD"#).unwrap().rows.len(), 4);
+    }
+
+    #[test]
+    fn entries_the_lexer_cannot_tell_apart_are_refused() {
+        assert!(refusal(r#"r"[a-z]+" => WORD, r"b" => B"#).contains("two entries"));
+        assert!(refusal(r#"r"a*" => A"#).contains("empty token"));
+        assert!(refusal(r#"r" " => { }, r"a" => A"#).contains("skipped entry"));
+        assert!(refusal(r#"r"a\xFF" => A"#).contains("outside ASCII"));
+        assert!(refusal(r#"r"a""#).contains("no terminal name"));
+        assert!(refusal(r#""\n""#).contains("escape"));
+    }
+
+    #[test]
+    fn the_grammar_declares_its_terminals_as_tokens() {
+        let grammar = "use crate::grammar::Semantics;\n\ngrammar<S>(semantics: &S) where S: \
+                       Semantics;\n\nextern {\n    type Error = S::Error;\n}\n\nmatch {\n    \
+                       r\"[a-z]+\" => WORD,\n    \".\",\n}\n\npub Unit: () = WORD \".\" => ();\n";
+        assert_eq!(
+            split(grammar).unwrap().grammar,
+            "use crate::grammar::Semantics;\n\nuse crate::grammar::{Token, tokens};\n\n\
+             grammar<'input, S>(semantics: &S) where S: Semantics;\n\nextern {\n    type \
+             Location = usize;\n    type Error = S::Error;\n    enum Token<'input> {\n        \
+             WORD => Token(tokens::TERMINAL_0, <&'input str>),\n        \".\" => \
+             Token(tokens::TERMINAL_1, _),\n    }\n}\n\n\npub Unit: () = WORD \".\" => ();\n"
+        );
+    }
 }
