@@ -68,10 +68,12 @@ fuzz_target!(|input: (u8, u8, f64, f64, &str, &str)| {
     if value.is_finite() {
         match from.convert(value, &from) {
             Ok(same) => assert_eq!(same, value),
-            Err(ConversionError::Domain) => assert!(matches!(
-                converted,
-                Err(ConversionError::Domain | ConversionError::Incommensurable)
-            )),
+            Err(ConversionError::Domain) => {
+                assert!(matches!(
+                    converted,
+                    Err(ConversionError::Domain | ConversionError::Incommensurable)
+                ))
+            }
             Err(error) => panic!("{error:?}"),
         }
     }
