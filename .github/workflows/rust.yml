@@ -162,6 +162,7 @@ jobs:
         cargo fmt --all -- --check
         cargo fmt --all --manifest-path extensions/postgres/Cargo.toml -- --check
         cargo fmt --all --manifest-path fuzz/Cargo.toml -- --check
+        cargo fmt --all --manifest-path comparison/Cargo.toml -- --check
 
   clippy:
     name: Clippy
@@ -177,6 +178,8 @@ jobs:
         components: clippy
     - name: Run clippy
       run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+    - name: Run clippy on the comparison
+      run: cargo clippy --locked --manifest-path comparison/Cargo.toml --all-targets -- -D warnings
 
   coverage:
     name: Coverage

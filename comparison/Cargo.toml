@@ -1,0 +1,28 @@
+# Compares ucumber with the other UCUM crates on crates.io.
+#
+#   cargo run --release --manifest-path comparison/Cargo.toml -- report
+
+[package]
+name = "ucumber-comparison"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+num-bigint = "0.4.6"
+num-rational = "0.4.2"
+num-traits = "0.2.19"
+octofhir-ucum = "=0.9.3"
+pubunit = "=0.1.0"
+roxmltree = "0.21.1"
+rust_decimal = "1.37"
+tlq-ucum = "=0.1.10"
+ucum = "=0.2.0"
+ucum_units = { package = "ucum-units", version = "=0.1.0" }
+ucumber = { path = ".." }
+
+[workspace]
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
