@@ -6,7 +6,7 @@ ucumber against the UCUM crates of crates.io, each called through its text API: 
 cargo run --release --manifest-path comparison/Cargo.toml -- report
 ```
 
-The functional tests are those of `FHIR/Ucum-java` in `tests/data`. The exact cases convert 100 values between prefixed forms of 12 metric units and between 5 temperature scales. An input such as `6.3` is either its binary value or the decimal it prints as, and each crate rounds exactly for at most one of the two readings. Each hostile text runs in a fresh process with a limit of 20 s. Times are medians on one core of an AMD Ryzen Threadripper PRO 5975WX, measured at ucumber `df6cd07`.
+The functional tests are those of `FHIR/Ucum-java` in `tests/data`. The exact cases convert 100 values between prefixed forms of 12 metric units and between 5 temperature scales. An input such as `6.3` is either its binary value or the decimal it prints as, and each crate rounds exactly for at most one of the two readings. Each hostile text runs in a fresh process with a limit of 20 s. Times are medians on one core of an AMD Ryzen Threadripper PRO 5975WX, measured at ucumber `548d502`.
 
 ## The UCUM functional tests
 
@@ -49,27 +49,27 @@ The functional tests are those of `FHIR/Ucum-java` in `tests/data`. The exact ca
 
 | text | ucumber | octofhir-ucum | ucum-units | ucum | tlq-ucum | pubunit |
 |---|---|---|---|---|---|---|
-| 100k nested parentheses | refused, 4 µs | refused, 155 µs | refused, 51 µs | refused, 17 µs | **abort** | refused, 1 µs |
-| 10k nested parentheses | refused, 6 µs | refused, 67 µs | refused, 53 µs | refused, 6 µs | **abort** | refused, 1 µs |
-| 100k products | refused, 6 µs | refused, 6.8 ms | **abort** | refused, 34 µs | accepted, 39.7 ms | refused, 1 µs |
-| 100k quotients | refused, 5 µs | refused, 138 µs | **abort** | refused, 34 µs | accepted, 39.3 ms | refused, 3 µs |
-| 100k solidi | refused, 2 µs | refused, 160 µs | refused, 5 µs | refused, 3 µs | refused, 73 µs | refused, 0 µs |
-| cancelling products | refused, 1 µs | accepted, 43.3 ms | **abort** | refused, 150 µs | accepted, 82.2 ms | refused, 1 µs |
-| exponent 2^31 | refused, 6 µs | refused, 75 µs | refused, 8 µs | refused, 2 µs | refused, 4 µs | refused, 3 µs |
-| exponent 10^20 | refused, 6 µs | refused, 65 µs | refused, 6 µs | refused, 0 µs | refused, 4 µs | refused, 3 µs |
-| `10*99999` | refused, 5 µs | accepted, 11 µs | accepted, 122 µs | refused, 0 µs | accepted, 489.2 ms | refused, 3 µs |
-| `m127.m127` | refused, 10 µs | refused, 16 µs | accepted, 129 µs | refused, 1 µs | accepted, 490 µs | refused, 1 µs |
-| `10*308.10*308` | refused, 5 µs | accepted, 17 µs | accepted, 129 µs | refused, 0 µs | accepted, 578 µs | refused, 0 µs |
-| 1 MB annotation | refused, 2 µs | accepted, 1.2 ms | accepted, 718 µs | accepted, 475 µs | refused, 721 µs | refused, 0 µs |
-| `[pi]9.[pi]-9` 19 times | accepted, 892 µs | accepted, 79 µs | accepted, 132 µs | accepted, 12 µs | accepted, 109.9 ms | accepted, 140 µs |
+| 100k nested parentheses | refused, 3 µs | refused, 150 µs | refused, 48 µs | refused, 10 µs | **abort** | refused, 1 µs |
+| 10k nested parentheses | refused, 3 µs | refused, 66 µs | refused, 57 µs | refused, 14 µs | **abort** | refused, 5 µs |
+| 100k products | refused, 3 µs | refused, 7.2 ms | **abort** | refused, 36 µs | accepted, 38.6 ms | refused, 1 µs |
+| 100k quotients | refused, 4 µs | refused, 132 µs | **abort** | refused, 36 µs | accepted, 39.7 ms | refused, 1 µs |
+| 100k solidi | refused, 2 µs | refused, 155 µs | refused, 6 µs | refused, 2 µs | refused, 52 µs | refused, 0 µs |
+| cancelling products | refused, 1 µs | accepted, 44.6 ms | **abort** | refused, 148 µs | accepted, 78.3 ms | refused, 3 µs |
+| exponent 2^31 | refused, 9 µs | refused, 68 µs | refused, 7 µs | refused, 0 µs | refused, 8 µs | refused, 1 µs |
+| exponent 10^20 | refused, 6 µs | refused, 62 µs | refused, 5 µs | refused, 0 µs | refused, 4 µs | refused, 3 µs |
+| `10*99999` | refused, 6 µs | accepted, 9 µs | accepted, 133 µs | refused, 0 µs | accepted, 482.1 ms | refused, 3 µs |
+| `m127.m127` | refused, 8 µs | refused, 26 µs | accepted, 138 µs | refused, 1 µs | accepted, 465 µs | refused, 3 µs |
+| `10*308.10*308` | refused, 6 µs | accepted, 10 µs | accepted, 118 µs | refused, 0 µs | accepted, 565 µs | refused, 1 µs |
+| 1 MB annotation | refused, 4 µs | accepted, 1.2 ms | accepted, 726 µs | accepted, 474 µs | refused, 596 µs | refused, 2 µs |
+| `[pi]9.[pi]-9` 19 times | accepted, 93 µs | accepted, 77 µs | accepted, 128 µs | accepted, 13 µs | accepted, 107.5 ms | accepted, 135 µs |
 
 ## Speed
 
 | crate | validate a clinical unit (ns) | convert between clinical units (ns) | first validation and conversion of a process (µs) |
 |---|---|---|---|
-| ucumber | 503 | 1195 | 22 |
-| octofhir-ucum | 405 | 1595 | 33 |
-| ucum-units | 211 | 366 | 223 |
-| ucum | 156 | 257 | 192 |
-| tlq-ucum | 7235 | 13238 | 808 |
-| pubunit | 606 | 4347 | 1155 |
+| ucumber | 290 | 636 | 21 |
+| octofhir-ucum | 403 | 1558 | 31 |
+| ucum-units | 215 | 359 | 215 |
+| ucum | 147 | 255 | 193 |
+| tlq-ucum | 7247 | 13154 | 798 |
+| pubunit | 616 | 4392 | 1182 |
