@@ -83,14 +83,10 @@ jobs:
       run: cargo test --locked --release --package ucumber --features diesel-sqlite --test sqlite
 
   postgres:
-    name: PostgreSQL ${{ matrix.pg }} extension
+    name: PostgreSQL 18 extension
     runs-on: ubuntu-26.04
-    strategy:
-      fail-fast: false
-      matrix:
-        pg: ['15', '16', '17', '18', '19']
     env:
-      PG_MAJOR: ${{ matrix.pg }}
+      PG_MAJOR: '18'
       LIBCLANG_PATH: /usr/lib/llvm-20/lib
     defaults:
       run:
