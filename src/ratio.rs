@@ -156,6 +156,29 @@ impl Ratio {
         Some(Self::new(product_numerator, product_denominator))
     }
 
+    /// The terms of the quotient by `other` in lowest terms, when the terms of
+    /// both ratios and of the quotient lie below 2^64.
+    pub(crate) fn small_quotient(&self, other: &Self) -> Option<(u64, u64)> {
+        let (
+            Terms::Small { numerator, denominator },
+            Terms::Small { numerator: other_numerator, denominator: other_denominator },
+        ) = (&self.0, &other.0)
+        else {
+            return None;
+        };
+        let left = gcd_limb(*numerator, *other_numerator);
+        let right = gcd_limb(*denominator, *other_denominator);
+        let term = |first: u64, first_divisor: u64, second: u64, second_divisor: u64| {
+            let product = u128::from(first.checked_div(first_divisor)?)
+                .wrapping_mul(u128::from(second.checked_div(second_divisor)?));
+            u64::try_from(product).ok()
+        };
+        Some((
+            term(*numerator, left, *other_denominator, right)?,
+            term(*denominator, right, *other_numerator, left)?,
+        ))
+    }
+
     /// The power, unless a term reaches 2^4096. Powers of coprime numbers stay
     /// coprime.
     pub(crate) fn checked_pow(&self, exponent: i8) -> Option<Self> {
@@ -259,6 +282,27 @@ mod tests {
             }
         }
         assert_eq!(ratio(2, 3).checked_mul(&ratio(3, 2)), Some(Ratio::one()));
+    }
+
+    #[test]
+    fn small_quotients_are_in_lowest_terms_or_none() {
+        let values = [ratio(1, 1), ratio(2, 3), ratio(9, 4), ratio(127, 5000), ratio(u64::MAX, 6)];
+        for left in &values {
+            for right in &values {
+                let quotient = to_big(left) / to_big(right);
+                let fits = |term: &BigUint| u64::try_from(term).is_ok();
+                let expected = (fits(quotient.numer()) && fits(quotient.denom())).then(|| {
+                    (
+                        u64::try_from(quotient.numer()).unwrap(),
+                        u64::try_from(quotient.denom()).unwrap(),
+                    )
+                });
+                assert_eq!(left.small_quotient(right), expected, "{left:?} {right:?}");
+            }
+        }
+        let large = Ratio::new(natural(&(BigUint::one() << 100)), Natural::from_u64(3));
+        assert_eq!(large.small_quotient(&Ratio::one()), None);
+        assert_eq!(Ratio::one().small_quotient(&large), None);
     }
 
     #[test]

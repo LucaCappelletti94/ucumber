@@ -70,16 +70,9 @@ impl Rational {
 
     /// A finite value, exactly.
     pub(crate) fn from_f64(value: f64) -> Self {
-        let bits = value.to_bits();
-        let biased = i64::try_from((bits & !SIGN) >> FRACTION_BITS).unwrap_or_default();
-        let fraction = bits & FRACTION;
-        let (significand, exponent) = if biased == 0 {
-            (fraction, LOWEST_EXPONENT)
-        } else {
-            (fraction | (1 << FRACTION_BITS), biased.wrapping_sub(BIAS))
-        };
+        let (negative, significand, exponent) = parts(value);
         Self {
-            negative: value.is_sign_negative(),
+            negative,
             numerator: Wide::from_u64(significand),
             denominator: Wide::from_u64(1),
             exponent,
@@ -196,6 +189,47 @@ impl Rational {
     }
 }
 
+/// The sign, the significand and the exponent of the lowest bit of the
+/// significand of a finite value.
+fn parts(value: f64) -> (bool, u64, i64) {
+    let bits = value.to_bits();
+    let biased = i64::try_from((bits & !SIGN) >> FRACTION_BITS).unwrap_or_default();
+    let fraction = bits & FRACTION;
+    let (significand, exponent) = if biased == 0 {
+        (fraction, LOWEST_EXPONENT)
+    } else {
+        (fraction | (1 << FRACTION_BITS), biased.wrapping_sub(BIAS))
+    };
+    (value.is_sign_negative(), significand, exponent)
+}
+
+/// A finite value times `numerator / denominator`, for a nonzero
+/// denominator, rounded once to the nearest `f64` as [`Rational::into_f64`]
+/// rounds the exact product. The product of the significand and the
+/// numerator stays below 2^117, so the division runs in `u128`.
+pub(crate) fn scale(value: f64, numerator: u64, denominator: u64) -> Option<f64> {
+    let (negative, significand, exponent) = parts(value);
+    let sign = if negative { SIGN } else { 0 };
+    let mut dividend = u128::from(significand).wrapping_mul(u128::from(numerator));
+    if dividend == 0 {
+        return Some(f64::from_bits(sign));
+    }
+    let mut divisor = u128::from(denominator);
+    // As in `Rational::into_f64`, the shift puts the quotient between 2^62
+    // and 2^64.
+    let difference =
+        i64::from(divisor.leading_zeros()).wrapping_sub(i64::from(dividend.leading_zeros()));
+    let shift = 63_i64.wrapping_sub(difference);
+    if shift >= 0 {
+        dividend <<= distance(shift, 0);
+    } else {
+        divisor <<= distance(shift, 0);
+    }
+    let quotient = u64::try_from(dividend.checked_div(divisor)?).ok()?;
+    let inexact = dividend.checked_rem(divisor)? != 0;
+    round(sign, quotient, inexact, exponent.saturating_sub(shift))
+}
+
 /// The distance between two exponents, as a shift.
 fn distance(left: i64, right: i64) -> u32 {
     u32::try_from(left.abs_diff(right)).unwrap_or(u32::MAX)
@@ -265,7 +299,7 @@ mod tests {
     use num_rational::BigRational;
     use num_traits::{ToPrimitive, Zero};
 
-    use super::{Rational, Wide};
+    use super::{Rational, Wide, scale};
 
     fn big(value: f64) -> BigRational {
         BigRational::from_float(value).unwrap_or_else(BigRational::zero)
@@ -321,6 +355,37 @@ mod tests {
         rational.numerator = Wide::from_limbs(&numerator.to_u64_digits().1).unwrap();
         rational.denominator = Wide::from_limbs(&denominator.to_u64_digits().1).unwrap();
         (rational, BigRational::new(numerator.clone(), denominator.clone()))
+    }
+
+    #[test]
+    fn a_scaled_value_rounds_like_the_exact_product() {
+        let terms = [
+            1,
+            2,
+            3,
+            7,
+            127,
+            1000,
+            5000,
+            1 << 63,
+            10_000_000_000_000_000_000,
+            u64::MAX - 1,
+            u64::MAX,
+        ];
+        for value in values() {
+            for numerator in terms {
+                for denominator in terms {
+                    let exact = Rational::from_f64(value)
+                        .mul(&Rational::from_fraction(numerator, denominator))
+                        .into_f64();
+                    assert_eq!(
+                        scale(value, numerator, denominator).map(f64::to_bits),
+                        exact.map(f64::to_bits),
+                        "{value} {numerator}/{denominator}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

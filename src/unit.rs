@@ -6,7 +6,7 @@ use lalrpop_util::ParseError;
 
 use crate::{
     conversion::{self, ConversionError, Map},
-    exact::Rational,
+    exact::{self, Rational},
     grammar::{Exponent, Semantics, Sign, Tokens, UnitParser},
     lookup::{self, Function},
     natural::Natural,
@@ -282,6 +282,12 @@ impl Unit {
         }
         if !value.is_finite() {
             return Err(ConversionError::NotFinite);
+        }
+        if self.special.is_none()
+            && target.special.is_none()
+            && let Some((numerator, denominator)) = self.factor.small_quotient(&target.factor)
+        {
+            return exact::scale(value, numerator, denominator).ok_or(ConversionError::Range);
         }
         conversion::convert(value, &self.map(), &target.map())
     }
