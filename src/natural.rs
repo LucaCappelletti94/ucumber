@@ -1,5 +1,5 @@
 //! Natural numbers below 2^(64 · `LIMBS`), each holding its limbs on the heap
-//! up to the highest nonzero one. Factors hold theirs below 2^4096 (M3), and
+//! up to the highest nonzero one. Factors hold theirs below 2^4096, and
 //! conversions multiply them in wider ones.
 
 use alloc::{vec, vec::Vec};

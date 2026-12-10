@@ -18,7 +18,7 @@ pub(crate) enum Shape {
 /// are the same on every target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Curve {
-    /// `100 tan x`, of the angle `x` in radians whatever the argument (M4).
+    /// `100 tan x`, of the angle `x` in radians whatever the argument.
     Tangent,
     /// `multiplier · log_base x`.
     Logarithm {

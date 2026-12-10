@@ -22,7 +22,7 @@ pub enum RenderError {
     Format(#[from] std::fmt::Error),
 }
 
-/// The limbs of a natural number below 2^4096, the bound of the crate (M3).
+/// The limbs of a natural number below 2^4096, the bound of the crate.
 fn limbs(symbol: &str, integer: &BigInt) -> Result<String, RenderError> {
     let (_, digits) = integer.to_u64_digits();
     if digits.len() > 64 {

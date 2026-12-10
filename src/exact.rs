@@ -4,9 +4,11 @@
 use crate::{natural::Natural, ratio::Ratio};
 
 /// The limbs of a term of a conversion. A term is at most the product of a
-/// significand below 2^53, two factor terms below 2^4096 each and a shift of
-/// 1074 bits where no factor term of 4096 bits takes part, so below 2^8245.
-/// Rounding shifts a term by at most 126 more bits, which stays below 2^8320.
+/// significand below 2^53 and two factor terms below 2^4096 each, so below
+/// 2^8245. A sum with the offset of a temperature also shifts by up to 1074
+/// bits, but then one factor term at most reaches 2^4096, and at most two terms
+/// of the temperature, each below 2^100, take part, so below 2^5500. Rounding
+/// shifts a term by at most 126 more bits, which stays below 2^8320.
 const LIMBS: usize = 130;
 
 /// A natural number of a conversion.

@@ -15,7 +15,7 @@ use crate::{
     table::{ARBITRARY_DIMENSIONS, ATOMS, PREFIXES},
 };
 
-/// The longest text read as a unit, in bytes (M3).
+/// The longest text read as a unit, in bytes.
 pub const MAXIMUM_LENGTH: usize = 256;
 
 /// The symbols of the base units, in the order of their exponents.
@@ -356,7 +356,7 @@ impl Semantics for Reader<'_> {
         }
         let special = match &atom.scale {
             Scale::Ratio => None,
-            // The tangent is taken of the angle in radians (M4).
+            // The tangent is taken of the angle in radians.
             Scale::Special { function: Function::TangentTimes100, .. } => {
                 Some(Special { function: Function::TangentTimes100, argument: Ratio::one() })
             }
@@ -525,7 +525,10 @@ mod tests {
 
     #[test]
     fn bounds_of_length_exponents_and_factors_hold() {
-        let long = "m".repeat(MAXIMUM_LENGTH + 1);
+        let longest = format!("m{{{}}}", "a".repeat(MAXIMUM_LENGTH - 3));
+        assert_eq!(longest.len(), MAXIMUM_LENGTH);
+        assert!(longest.parse::<Unit>().is_ok());
+        let long = format!("m{{{}}}", "a".repeat(MAXIMUM_LENGTH - 2));
         assert_eq!(error(&long), UnitError::TooLong { length: MAXIMUM_LENGTH + 1 });
         assert_eq!(error("[pi]20"), UnitError::Factor);
         assert_eq!(error("[pi]10.[pi]10"), UnitError::Factor);

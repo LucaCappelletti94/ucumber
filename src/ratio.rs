@@ -1,4 +1,4 @@
-//! Positive rational numbers in lowest terms, the factors of units (M3).
+//! Positive rational numbers in lowest terms, the factors of units.
 
 use core::fmt;
 
