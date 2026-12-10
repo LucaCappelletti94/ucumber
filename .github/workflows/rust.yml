@@ -123,11 +123,14 @@ jobs:
     - name: Install the extension on the server
       run: |
         cargo pgrx install --release --no-default-features --features "pg$PG_MAJOR" --pg-config "/usr/lib/postgresql/$PG_MAJOR/bin/pg_config"
+        if [ ! -d "/etc/postgresql/$PG_MAJOR/main" ]; then sudo pg_createcluster "$PG_MAJOR" main; fi
         sudo systemctl start "postgresql@$PG_MAJOR-main"
-        sudo -u postgres psql --command "ALTER USER postgres PASSWORD 'postgres'"
+        port="$(pg_conftool -s "$PG_MAJOR" main show port)"
+        sudo -u postgres psql --port "$port" --command "ALTER USER postgres PASSWORD 'postgres'"
+        echo "PG_PORT=$port" >> "$GITHUB_ENV"
     - name: Call the extension through Diesel
       env:
-        DATABASE_URL: postgres://postgres:postgres@localhost/postgres
+        DATABASE_URL: postgres://postgres:postgres@localhost:${{ env.PG_PORT }}/postgres
       run: cargo test --locked --release --no-default-features --features "pg$PG_MAJOR,diesel_test" --test diesel
 
   msrv:
