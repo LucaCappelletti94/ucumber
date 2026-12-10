@@ -1,7 +1,8 @@
 //! Conversions with a known exact result round it once to the nearest `f64`,
 //! between powers of one metric atom under any two prefixes, between products
-//! or quotients of two such powers, and between the temperature scales. A
-//! product or a quotient equals the unit its text reads as, or fails alike.
+//! or quotients of two such powers, between their square roots, and between
+//! the temperature scales. A product or a quotient equals the unit its text
+//! reads as, or fails alike, and a square root squares back.
 
 #![no_main]
 
@@ -72,6 +73,14 @@ type Second = (bool, u8, u8, u8, i8);
 
 fn fraction((numerator, denominator): Fraction) -> BigRational {
     BigRational::new(numerator.into(), denominator.into())
+}
+
+/// The square root of a positive ratio, if it is the square of one.
+fn square_root(ratio: &BigRational) -> Option<BigRational> {
+    let (numerator, denominator) = (ratio.numer().sqrt(), ratio.denom().sqrt());
+    let square =
+        &numerator * &numerator == *ratio.numer() && &denominator * &denominator == *ratio.denom();
+    square.then(|| BigRational::new(numerator, denominator))
 }
 
 /// `base` raised to `power`.
@@ -181,5 +190,18 @@ fuzz_target!(|input: (bool, u8, u8, u8, i8, f64, Option<Second>)| {
             (from, to)
         }
     };
-    check(from.convert(value, &to), value, value * 0.0, exact * from_ratio / to_ratio);
+    let ratio = from_ratio / to_ratio;
+    for operand in [&from, &to] {
+        if let Ok(square) = operand.power(2) {
+            assert_eq!(square.square_root().as_ref(), Some(operand), "{operand}");
+        }
+        if let Some(root) = operand.square_root() {
+            assert_eq!(root.power(2).as_ref(), Ok(operand), "{operand}");
+        }
+    }
+    if let (Some(from_root), Some(to_root)) = (from.square_root(), to.square_root()) {
+        let root = square_root(&ratio).unwrap_or_else(|| panic!("{from} to {to} is {ratio}"));
+        check(from_root.convert(value, &to_root), value, value * 0.0, exact.clone() * root);
+    }
+    check(from.convert(value, &to), value, value * 0.0, exact * ratio);
 });

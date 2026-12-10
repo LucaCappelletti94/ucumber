@@ -308,6 +308,32 @@ impl<const LIMBS: usize> Natural<LIMBS> {
         quotient.trim();
         quotient
     }
+
+    /// The square root, if the number is a square. The bits of the root are set
+    /// from the highest down, each kept while its square stays at most the
+    /// number.
+    pub(crate) fn square_root(&self) -> Option<Self> {
+        let mut root = Self::ZERO;
+        for bit in (0..self.bits().div_ceil(2)).rev() {
+            root.flip_bit(bit);
+            if root.checked_mul(&root).is_none_or(|square| square > *self) {
+                root.flip_bit(bit);
+            }
+        }
+        root.checked_mul(&root).is_some_and(|square| square == *self).then_some(root)
+    }
+
+    /// Flips one bit, which lies below 2^(64 · `LIMBS`).
+    fn flip_bit(&mut self, bit: u32) {
+        let limb = usize::try_from(bit / u64::BITS).unwrap_or(usize::MAX);
+        if self.limbs.len() <= limb {
+            self.limbs.resize(limb.saturating_add(1), 0);
+        }
+        if let Some(slot) = self.limbs.get_mut(limb) {
+            *slot ^= 1 << (bit % u64::BITS);
+        }
+        self.trim();
+    }
 }
 
 impl<const LIMBS: usize> Ord for Natural<LIMBS> {
@@ -563,5 +589,37 @@ mod tests {
         }
         assert!(Natural::from_u64(1).is_one());
         assert!(!Natural::from_limbs(&[1, 1]).unwrap().is_one());
+    }
+
+    #[test]
+    fn square_roots_are_exact_or_none() {
+        let primes = BigUint::from(2_u8).pow(607) - 1_u8;
+        let product = &primes * (BigUint::from(2_u8).pow(521) - 1_u8) * 3_u8;
+        let roots = [
+            BigUint::zero(),
+            BigUint::one(),
+            BigUint::one() << 2047,
+            product,
+            limit().sqrt() - 1_u8,
+        ];
+        for root in
+            roots.into_iter().chain(samples().into_iter().filter(|sample| sample.bits() <= 2048))
+        {
+            let square = &root * &root;
+            assert_eq!(
+                natural(&square).square_root().as_ref().map(big),
+                Some(root.clone()),
+                "{root}"
+            );
+            if !root.is_zero() {
+                assert_eq!(natural(&(&square + 1_u8)).square_root(), None, "{root}");
+                assert_eq!(
+                    natural(&(&square - 1_u8)).square_root().is_some(),
+                    root.is_one(),
+                    "{root}"
+                );
+            }
+        }
+        assert_eq!(natural(&(limit() - 1_u8)).square_root(), None);
     }
 }

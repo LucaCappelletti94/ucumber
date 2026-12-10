@@ -210,6 +210,45 @@ impl Unit {
         }
     }
 
+    /// The unit of the difference of two values of the unit. A unit on a
+    /// ratio scale gives itself, and a unit on an affine scale gives the ratio
+    /// unit of its step, so `Cel` gives `K`, `mCel` gives `mK` and `[degF]`
+    /// gives `5.K/9`. A unit on a logarithm, square root or tangent scale gives
+    /// `None`, as the difference of two of its values measures no quantity of
+    /// one unit.
+    #[must_use]
+    pub fn step(&self) -> Option<Self> {
+        let Some(special) = &self.special else { return Some(self.clone()) };
+        match special.function.shape() {
+            Shape::Affine { .. } => {
+                Some(Self {
+                    factor: prefixed(&self.factor, &special.argument),
+                    exponents: self.exponents,
+                    special: None,
+                })
+            }
+            Shape::Curve(_) => None,
+        }
+    }
+
+    /// The unit whose square is the unit, so `km2` gives `km` and `m2/9` gives
+    /// `m/3`. A special unit, an odd exponent and a factor that is no square of
+    /// a ratio give `None`.
+    #[must_use]
+    pub fn square_root(&self) -> Option<Self> {
+        if self.special.is_some() {
+            return None;
+        }
+        let mut exponents = self.exponents;
+        for power in &mut exponents {
+            if *power % 2 != 0 {
+                return None;
+            }
+            *power /= 2;
+        }
+        Some(Self { factor: self.factor.square_root()?, exponents, special: None })
+    }
+
     /// Whether two units measure the same kind of quantity, so that a value
     /// converts between them.
     #[must_use]
@@ -359,6 +398,15 @@ fn kilograms(exponent: i8) -> Ratio {
     Ratio::from_integer(Natural::from_u64(1000))
         .and_then(|thousand| thousand.checked_pow(exponent))
         .expect("the factor of kg to an exponent lies below 2^4096")
+}
+
+/// The factor of a prefix times the argument of a special unit.
+#[expect(
+    clippy::expect_used,
+    reason = "a prefix and an argument of the table lie far below 2^4096"
+)]
+fn prefixed(prefix: &Ratio, argument: &Ratio) -> Ratio {
+    prefix.checked_mul(argument).expect("a prefix times an argument lies below 2^4096")
 }
 
 impl Special {
@@ -780,6 +828,65 @@ mod tests {
         assert_eq!(unit("uL").convert(250.0, &unit("uL").coherent()), Ok(2.5e-7));
         assert_eq!(unit("mg").convert(250.0, &unit("mg").coherent()), Ok(2.5e-4));
         assert_eq!(unit("Cel").convert(37.0, &unit("Cel").coherent()), Ok(310.15));
+    }
+
+    #[test]
+    fn the_step_of_a_scale_is_the_unit_of_a_difference() {
+        for (text, step) in [
+            ("K", Some("K")),
+            ("km/h", Some("km/h")),
+            ("Cel", Some("K")),
+            ("mCel", Some("mK")),
+            ("[degF]", Some("5.K/9")),
+            ("[degRe]", Some("5.K/4")),
+            ("[pH]", None),
+            ("B", None),
+            ("dB[W]", None),
+            ("[m/s2/Hz^(1/2)]", None),
+            ("%[slope]", None),
+        ] {
+            assert_eq!(unit(text).step(), step.map(unit), "{text}");
+        }
+        let kelvin = unit("K");
+        for text in ["Cel", "mCel", "[degF]", "[degRe]"] {
+            let (scale, step) = (unit(text), unit(text).step().unwrap());
+            for (high, low) in [(100.0, 37.0), (212.0, -40.0), (0.5, 0.25)] {
+                let difference =
+                    scale.convert(high, &kelvin).unwrap() - scale.convert(low, &kelvin).unwrap();
+                let expected = step.convert(high - low, &kelvin).unwrap();
+                assert!(
+                    (difference - expected).abs() <= 1e-9 * expected.abs(),
+                    "{text} {high} {low}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_square_root_squares_back() {
+        for (text, root) in [
+            ("km2", Some("km")),
+            ("m2/9", Some("m/3")),
+            ("m4.s-2", Some("m2.s-1")),
+            ("1", Some("1")),
+            ("[pi]2", Some("[pi]")),
+            ("m", None),
+            ("2.m2", None),
+            ("[pi]", None),
+            ("Cel", None),
+            ("[pH]", None),
+        ] {
+            assert_eq!(unit(text).square_root(), root.map(unit), "{text}");
+        }
+        let prefixes = [""].into_iter().chain(PREFIXES.iter().map(|prefix| prefix.symbol));
+        for atom in ATOMS.iter().filter(|atom| unit(atom.symbol).is_ratio_scale()) {
+            let prefixes = prefixes.clone().take(if atom.metric { PREFIXES.len() + 1 } else { 1 });
+            for prefix in prefixes {
+                let text = format!("{prefix}{}", atom.symbol);
+                let Ok(square) = unit(&text).power(2) else { continue };
+                assert_eq!(square.square_root(), Some(unit(&text)), "{text}");
+            }
+        }
     }
 
     #[test]
