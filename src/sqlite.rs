@@ -2,6 +2,8 @@
 
 #![forbid(unsafe_code)]
 
+use alloc::string::{String, ToString};
+
 use diesel::{
     deserialize::{self, FromSql},
     result::QueryResult,
@@ -13,7 +15,9 @@ use diesel::{
 use crate::{
     ConversionError, Unit, UnitError,
     sql::{
-        ucum_convert_utils, ucum_is_commensurable_utils, ucum_is_strict_utils, ucum_is_valid_utils,
+        ucum_coherent_unit_utils, ucum_convert_utils, ucum_is_commensurable_utils,
+        ucum_is_ratio_scale_utils, ucum_is_same_unit_utils, ucum_is_strict_utils,
+        ucum_is_valid_utils,
     },
 };
 
@@ -121,8 +125,33 @@ fn convert(
     Some(Answer(units.and_then(|(from, to)| Ok(from.convert(value, &to)?))))
 }
 
-/// Registers `ucum_is_valid`, `ucum_is_strict`, `ucum_is_commensurable` and
-/// `ucum_convert` on this connection as deterministic and innocuous, so
+/// The body of `ucum_is_same_unit`.
+fn same(left: Option<Argument>, right: Option<Argument>) -> Option<Answer<bool>> {
+    let units = both(left?, right?);
+    Some(Answer(units.map(|(left, right)| left == right)))
+}
+
+/// The body of `ucum_is_ratio_scale`.
+fn ratio_scale(text: Option<Argument>) -> Option<Answer<bool>> {
+    Some(Answer(text?.0.map(|unit| unit.is_ratio_scale()).map_err(Failure::from)))
+}
+
+/// The body of `ucum_coherent_unit`, which writes `kg` for the gram.
+fn coherent(text: Option<Argument>) -> Option<Answer<String>> {
+    let written = text?.0.map(|unit| {
+        let coherent = unit.coherent();
+        if coherent.is_ratio_scale() {
+            coherent.dimension().to_string()
+        } else {
+            coherent.to_string()
+        }
+    });
+    Some(Answer(written.map_err(Failure::from)))
+}
+
+/// Registers `ucum_is_valid`, `ucum_is_strict`, `ucum_is_commensurable`,
+/// `ucum_convert`, `ucum_is_same_unit`, `ucum_is_ratio_scale` and
+/// `ucum_coherent_unit` on this connection as deterministic and innocuous, so
 /// `CHECK` constraints, generated columns and indexes call them even when the
 /// schema is not trusted.
 ///
@@ -142,5 +171,8 @@ pub fn register(connection: &mut SqliteConnection) -> QueryResult<()> {
         |text: Option<Strictness>| text.map(|text| text.0),
     )?;
     ucum_is_commensurable_utils::register_impl_with_behavior(connection, behavior, commensurable)?;
-    ucum_convert_utils::register_impl_with_behavior(connection, behavior, convert)
+    ucum_convert_utils::register_impl_with_behavior(connection, behavior, convert)?;
+    ucum_is_same_unit_utils::register_impl_with_behavior(connection, behavior, same)?;
+    ucum_is_ratio_scale_utils::register_impl_with_behavior(connection, behavior, ratio_scale)?;
+    ucum_coherent_unit_utils::register_impl_with_behavior(connection, behavior, coherent)
 }

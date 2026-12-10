@@ -53,6 +53,44 @@ fn ucum_convert(value: f64, from: &str, to: &str) -> f64 {
     })
 }
 
+/// Whether two units are equal, so `km` beside `1000.m` is true and `mg`
+/// beside `g` false.
+///
+/// # Panics
+///
+/// With the error of a text that is no unit, which PostgreSQL raises with
+/// SQLSTATE `22P02`.
+#[pg_extern(immutable, strict, parallel_safe)]
+fn ucum_is_same_unit(left: &str, right: &str) -> bool {
+    let function = "ucum_is_same_unit";
+    unit(left, function) == unit(right, function)
+}
+
+/// Whether a unit is on a ratio scale, where zero means none of the quantity
+/// and values add.
+///
+/// # Panics
+///
+/// With the error of a text that is no unit, which PostgreSQL raises with
+/// SQLSTATE `22P02`.
+#[pg_extern(immutable, strict, parallel_safe)]
+fn ucum_is_ratio_scale(text: &str) -> bool {
+    unit(text, "ucum_is_ratio_scale").is_ratio_scale()
+}
+
+/// The coherent unit of a unit, written with `kg` for the gram, so `mmol/L`
+/// gives `m-3`, `Cel` gives `K` and `[pH]` gives itself.
+///
+/// # Panics
+///
+/// With the error of a text that is no unit, which PostgreSQL raises with
+/// SQLSTATE `22P02`.
+#[pg_extern(immutable, strict, parallel_safe)]
+fn ucum_coherent_unit(text: &str) -> String {
+    let coherent = unit(text, "ucum_coherent_unit").coherent();
+    if coherent.is_ratio_scale() { coherent.dimension().to_string() } else { coherent.to_string() }
+}
+
 /// The unit a text names.
 ///
 /// # Panics
@@ -112,6 +150,27 @@ mod tests {
             let query = format!("SELECT ucum_convert({value}, '{from}', '{to}')");
             assert_eq!(one(&query)?, Some(expected), "{value} {from} {to}");
         }
+        for (left, right, same) in [("km", "1000.m", true), ("mg", "g", false), ("Cel", "K", false)]
+        {
+            let query = format!("SELECT ucum_is_same_unit('{left}', '{right}')");
+            assert_eq!(one(&query)?, Some(same), "{left} {right}");
+        }
+        for (text, ratio, coherent) in [
+            ("N", true, "kg.m.s-2"),
+            ("mmol/L", true, "m-3"),
+            ("Cel", false, "K"),
+            ("[pH]", false, "[pH]"),
+        ] {
+            assert_eq!(
+                one(&format!("SELECT ucum_is_ratio_scale('{text}')"))?,
+                Some(ratio),
+                "{text}"
+            );
+            let query = format!("SELECT ucum_coherent_unit('{text}')");
+            assert_eq!(one::<String>(&query)?.as_deref(), Some(coherent), "{text}");
+        }
+        let stored = "SELECT ucum_convert(37, 'Cel', ucum_coherent_unit('Cel'))";
+        assert_eq!(one(stored)?, Some(310.15), "{stored}");
         Ok(())
     }
 
@@ -126,6 +185,10 @@ mod tests {
             "SELECT ucum_convert(NULL, 'm', 'km')::text",
             "SELECT ucum_convert(1, NULL, 'km')::text",
             "SELECT ucum_convert(1, 'm', NULL)::text",
+            "SELECT ucum_is_same_unit(NULL, 'm')::text",
+            "SELECT ucum_is_same_unit('m', NULL)::text",
+            "SELECT ucum_is_ratio_scale(NULL)::text",
+            "SELECT ucum_coherent_unit(NULL)",
         ] {
             assert_eq!(one::<String>(query)?, None, "{query}");
         }
@@ -158,6 +221,10 @@ mod tests {
             ("SELECT ucum_is_commensurable('m', 'furlong')", unknown),
             ("SELECT ucum_convert(1, 'furlong', 'm')", unknown),
             ("SELECT ucum_convert(1, 'm', 'furlong')", unknown),
+            ("SELECT ucum_is_same_unit('furlong', 'm')", unknown),
+            ("SELECT ucum_is_same_unit('m', 'furlong')", unknown),
+            ("SELECT ucum_is_ratio_scale('furlong')", unknown),
+            ("SELECT ucum_coherent_unit('furlong')", unknown),
             ("INSERT INTO masses VALUES ('furlong')", unknown),
             (
                 "INSERT INTO masses VALUES ('mL')",

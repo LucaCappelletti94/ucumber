@@ -1,6 +1,7 @@
-//! Conversions with a known exact result round it once to the nearest `f64`:
-//! between powers of one metric atom under any two prefixes, and between the
-//! temperature scales.
+//! Conversions with a known exact result round it once to the nearest `f64`,
+//! between powers of one metric atom under any two prefixes, between products
+//! or quotients of two such powers, and between the temperature scales. A
+//! product or a quotient equals the unit its text reads as, or fails alike.
 
 #![no_main]
 
@@ -61,6 +62,14 @@ const TEMPERATURES: [(&str, Fraction, Fraction); 7] = [
     ("[degRe]", (21852, 100), (5, 4)),
 ];
 
+/// A unit with its text and the exact scale of its prefix raised to its
+/// power.
+type Operand = (String, Unit, BigRational);
+
+/// Whether the second power divides the first, then its prefixes, its atom
+/// and its exponent.
+type Second = (bool, u8, u8, u8, i8);
+
 fn fraction((numerator, denominator): Fraction) -> BigRational {
     BigRational::new(numerator.into(), denominator.into())
 }
@@ -96,8 +105,52 @@ fn check(converted: Result<f64, ConversionError>, value: f64, zero: f64, exact: 
     );
 }
 
-fuzz_target!(|input: (bool, u8, u8, u8, i8, f64)| {
-    let (temperature, from, to, atom, exponent, value) = input;
+/// A power of a metric atom under two prefixes, unless the factor or the
+/// exponents pass their limits.
+fn powers(from: u8, to: u8, atom: u8, exponent: i8) -> Option<[Operand; 2]> {
+    let atom = ATOMS[usize::from(atom) % ATOMS.len()];
+    let (from_prefix, from_base, from_power) = PREFIXES[usize::from(from) % PREFIXES.len()];
+    let (to_prefix, to_base, to_power) = PREFIXES[usize::from(to) % PREFIXES.len()];
+    let exponent = exponent.max(-127);
+    let (from_text, to_text) =
+        (format!("{from_prefix}{atom}{exponent}"), format!("{to_prefix}{atom}{exponent}"));
+    let (from, to) = match (from_text.parse::<Unit>(), to_text.parse::<Unit>()) {
+        (Ok(from), Ok(to)) => (from, to),
+        // The factor or the base exponents of the atom raised to the power may
+        // pass their limits.
+        (Err(UnitError::Factor | UnitError::Exponent), _)
+        | (_, Err(UnitError::Factor | UnitError::Exponent)) => return None,
+        (Err(error), _) | (_, Err(error)) => panic!("{from_text} or {to_text}: {error}"),
+    };
+    let exponent = i32::from(exponent);
+    let (from_ratio, to_ratio) =
+        (power(from_base, from_power * exponent), power(to_base, to_power * exponent));
+    Some([(from_text, from, from_ratio), (to_text, to, to_ratio)])
+}
+
+/// The product or the quotient of two units, checked against the unit its
+/// text reads as, with the exact ratio of the result unless a limit is
+/// passed.
+fn combine(
+    quotient: bool,
+    (left_text, left, left_ratio): Operand,
+    (right_text, right, right_ratio): Operand,
+) -> Option<(Unit, BigRational)> {
+    let (text, combined, ratio) = if quotient {
+        (format!("{left_text}/{right_text}"), left.quotient(&right), left_ratio / right_ratio)
+    } else {
+        (format!("{left_text}.{right_text}"), left.product(&right), left_ratio * right_ratio)
+    };
+    assert_eq!(combined, text.parse(), "{text}");
+    match combined {
+        Ok(combined) => Some((combined, ratio)),
+        Err(UnitError::Factor | UnitError::Exponent) => None,
+        Err(error) => panic!("{text}: {error}"),
+    }
+}
+
+fuzz_target!(|input: (bool, u8, u8, u8, i8, f64, Option<Second>)| {
+    let (temperature, from, to, atom, exponent, value, other) = input;
     let Some(exact) = BigRational::from_float(value) else { return };
     if temperature {
         let (from_text, from_offset, from_scale) =
@@ -111,21 +164,22 @@ fuzz_target!(|input: (bool, u8, u8, u8, i8, f64)| {
         check(converted, value, zero, kelvin / fraction(to_scale) - fraction(to_offset));
         return;
     }
-    let atom = ATOMS[usize::from(atom) % ATOMS.len()];
-    let (from_prefix, from_base, from_power) = PREFIXES[usize::from(from) % PREFIXES.len()];
-    let (to_prefix, to_base, to_power) = PREFIXES[usize::from(to) % PREFIXES.len()];
-    let exponent = exponent.max(-127);
-    let (from_text, to_text) =
-        (format!("{from_prefix}{atom}{exponent}"), format!("{to_prefix}{atom}{exponent}"));
-    let (from, to) = match (from_text.parse::<Unit>(), to_text.parse::<Unit>()) {
-        (Ok(from), Ok(to)) => (from, to),
-        // The factor or the base exponents of the atom raised to the power may
-        // pass their limits.
-        (Err(UnitError::Factor | UnitError::Exponent), _)
-        | (_, Err(UnitError::Factor | UnitError::Exponent)) => return,
-        (Err(error), _) | (_, Err(error)) => panic!("{from_text} or {to_text}: {error}"),
+    let Some([from, to]) = powers(from, to, atom, exponent) else { return };
+    let ((from, from_ratio), (to, to_ratio)) = match other {
+        None => ((from.1, from.2), (to.1, to.2)),
+        Some((quotient, other_from, other_to, other_atom, other_exponent)) => {
+            let Some([other_from, other_to]) =
+                powers(other_from, other_to, other_atom, other_exponent)
+            else {
+                return;
+            };
+            let (Some(from), Some(to)) =
+                (combine(quotient, from, other_from), combine(quotient, to, other_to))
+            else {
+                return;
+            };
+            (from, to)
+        }
     };
-    let exponent = i32::from(exponent);
-    let ratio = power(from_base, from_power * exponent) / power(to_base, to_power * exponent);
-    check(from.convert(value, &to), value, value * 0.0, exact * ratio);
+    check(from.convert(value, &to), value, value * 0.0, exact * from_ratio / to_ratio);
 });

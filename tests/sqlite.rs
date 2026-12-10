@@ -1,4 +1,4 @@
-//! The four UCUM functions through SQLite's SQL interface.
+//! The UCUM functions through SQLite's SQL interface.
 
 use std::error::Error;
 
@@ -9,7 +9,10 @@ use diesel::{
     sql_types::{Double, Nullable, Text},
 };
 use ucumber::{
-    sql::{ucum_convert, ucum_is_commensurable, ucum_is_strict, ucum_is_valid},
+    sql::{
+        ucum_coherent_unit, ucum_convert, ucum_is_commensurable, ucum_is_ratio_scale,
+        ucum_is_same_unit, ucum_is_strict, ucum_is_valid,
+    },
     sqlite::register,
 };
 
@@ -60,6 +63,26 @@ fn the_functions_answer() -> Result<(), Box<dyn Error>> {
             .get_result::<Option<f64>>(connection)?;
         assert_eq!(converted, Some(expected), "{value} {from} {to}");
     }
+    for (left, right, same) in [("km", "1000.m", true), ("mg", "g", false), ("Cel", "K", false)] {
+        let answer = diesel::select(ucum_is_same_unit(Some(left), Some(right)))
+            .get_result::<Option<bool>>(connection)?;
+        assert_eq!(answer, Some(same), "{left} {right}");
+    }
+    for (text, ratio, coherent) in [
+        ("N", true, "kg.m.s-2"),
+        ("mmol/L", true, "m-3"),
+        ("Cel", false, "K"),
+        ("[pH]", false, "[pH]"),
+    ] {
+        let answer =
+            diesel::select((ucum_is_ratio_scale(Some(text)), ucum_coherent_unit(Some(text))))
+                .get_result::<(Option<bool>, Option<String>)>(connection)?;
+        assert_eq!(answer, (Some(ratio), Some(coherent.to_owned())), "{text}");
+    }
+    let stored =
+        diesel::select(ucum_convert(Some(37.0), Some("Cel"), ucum_coherent_unit(Some("Cel"))))
+            .get_result::<Option<f64>>(connection)?;
+    assert_eq!(stored, Some(310.15));
     Ok(())
 }
 
@@ -88,6 +111,17 @@ fn null_gives_null() -> Result<(), Box<dyn Error>> {
         Option<f64>,
     )>(connection)?;
     assert_eq!(answer, (None, None, None, None, None, None, None, None));
+    let answer = diesel::select((
+        ucum_is_same_unit(none, Some("m")),
+        ucum_is_same_unit(Some("m"), none),
+        ucum_is_same_unit(none, Some("furlong")),
+        ucum_is_ratio_scale(none),
+        ucum_coherent_unit(none),
+    ))
+    .get_result::<(Option<bool>, Option<bool>, Option<bool>, Option<bool>, Option<String>)>(
+        connection,
+    )?;
+    assert_eq!(answer, (None, None, None, None, None));
     Ok(())
 }
 
@@ -109,6 +143,25 @@ fn failures_raise_their_cause() -> Result<(), Box<dyn Error>> {
     assert_eq!(commensurable("m", "furlong", connection), Err(unknown.into()));
     assert_eq!(convert(1.0, "furlong", "m", connection), Err(unknown.into()));
     assert_eq!(convert(1.0, "m", "furlong", connection), Err(unknown.into()));
+    for unit in ["furlong", "m..s", "Cel2"] {
+        let expected = convert(1.0, unit, "m", connection).map(|_| ());
+        let same = diesel::select(ucum_is_same_unit(Some(unit), Some("m")))
+            .get_result::<Option<bool>>(connection)
+            .map_err(|error| error.to_string());
+        assert_eq!(same.map(|_| ()), expected, "{unit}");
+        let same = diesel::select(ucum_is_same_unit(Some("m"), Some(unit)))
+            .get_result::<Option<bool>>(connection)
+            .map_err(|error| error.to_string());
+        assert_eq!(same.map(|_| ()), expected, "{unit}");
+        let ratio = diesel::select(ucum_is_ratio_scale(Some(unit)))
+            .get_result::<Option<bool>>(connection)
+            .map_err(|error| error.to_string());
+        assert_eq!(ratio.map(|_| ()), expected, "{unit}");
+        let coherent = diesel::select(ucum_coherent_unit(Some(unit)))
+            .get_result::<Option<String>>(connection)
+            .map_err(|error| error.to_string());
+        assert_eq!(coherent.map(|_| ()), expected, "{unit}");
+    }
     assert_eq!(
         convert(1.0, "mg", "mL", connection),
         Err("the units measure different kinds of quantity".into())

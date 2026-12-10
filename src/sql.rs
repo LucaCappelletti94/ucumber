@@ -28,4 +28,20 @@ extern "SQL" {
         from: Nullable<Text>,
         to: Nullable<Text>,
     ) -> Nullable<Double>;
+
+    /// Whether two units are [equal](crate::Unit), so `km` beside `1000.m` is
+    /// true and `mg` beside `g` false, and SQL `NULL` when either is `NULL`. A
+    /// text that is no unit raises its [`UnitError`](crate::UnitError).
+    fn ucum_is_same_unit(left: Nullable<Text>, right: Nullable<Text>) -> Nullable<Bool>;
+
+    /// Whether a unit is on a [ratio scale](crate::Unit::is_ratio_scale), and
+    /// SQL `NULL` for `NULL`. A text that is no unit raises its
+    /// [`UnitError`](crate::UnitError).
+    fn ucum_is_ratio_scale(text: Nullable<Text>) -> Nullable<Bool>;
+
+    /// The [coherent unit](crate::Unit::coherent) of a unit, written with
+    /// `kg` for the gram, so `mmol/L` gives `m-3` and `Cel` gives `K`, and SQL
+    /// `NULL` for `NULL`. A text that is no unit raises its
+    /// [`UnitError`](crate::UnitError).
+    fn ucum_coherent_unit(text: Nullable<Text>) -> Nullable<Text>;
 }

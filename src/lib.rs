@@ -20,4 +20,4 @@ mod table;
 mod unit;
 
 pub use conversion::ConversionError;
-pub use unit::{MAXIMUM_LENGTH, Unit, UnitError};
+pub use unit::{Dimension, MAXIMUM_LENGTH, Scale, Unit, UnitError};
