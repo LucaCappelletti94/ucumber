@@ -139,25 +139,43 @@ impl Ratio {
 
     /// The product in lowest terms, unless a term reaches 2^4096.
     pub(crate) fn checked_mul(&self, other: &Self) -> Option<Self> {
+        self.times(other, false)
+    }
+
+    /// The quotient in lowest terms, unless a term reaches 2^4096.
+    pub(crate) fn checked_div(&self, other: &Self) -> Option<Self> {
+        self.times(other, true)
+    }
+
+    /// The product with `other`, or with its reciprocal.
+    fn times(&self, other: &Self, reciprocal: bool) -> Option<Self> {
         if let (
             Terms::Small { numerator, denominator },
             Terms::Small { numerator: other_numerator, denominator: other_denominator },
         ) = (&self.0, &other.0)
         {
-            let left = gcd_limb(*numerator, *other_denominator);
-            let right = gcd_limb(*other_numerator, *denominator);
+            let (other_numerator, other_denominator) = if reciprocal {
+                (*other_denominator, *other_numerator)
+            } else {
+                (*other_numerator, *other_denominator)
+            };
+            let left = gcd_limb(*numerator, other_denominator);
+            let right = gcd_limb(other_numerator, *denominator);
             let product = |first: u64, first_divisor: u64, second: u64, second_divisor: u64| {
                 u128::from(first.checked_div(first_divisor).unwrap_or(first))
                     .wrapping_mul(u128::from(second.checked_div(second_divisor).unwrap_or(second)))
             };
             return Some(Self::from_wide(
-                product(*numerator, left, *other_numerator, right),
-                product(*denominator, right, *other_denominator, left),
+                product(*numerator, left, other_numerator, right),
+                product(*denominator, right, other_denominator, left),
             ));
         }
         let (numerator, denominator): (Natural, Natural) = (self.numerator(), self.denominator());
-        let (other_numerator, other_denominator): (Natural, Natural) =
-            (other.numerator(), other.denominator());
+        let (other_numerator, other_denominator): (Natural, Natural) = if reciprocal {
+            (other.denominator(), other.numerator())
+        } else {
+            (other.numerator(), other.denominator())
+        };
         let left = numerator.gcd(&other_denominator);
         let right = other_numerator.gcd(&denominator);
         let product_numerator =
@@ -273,7 +291,7 @@ mod tests {
     }
 
     #[test]
-    fn products_stay_in_lowest_terms() {
+    fn products_and_quotients_stay_in_lowest_terms() {
         let values = [
             ratio(1, 1),
             ratio(2, 3),
@@ -282,17 +300,23 @@ mod tests {
             ratio(1000, 1),
             ratio(1, 1000),
             ratio(u64::MAX, 6),
+            Ratio::new(natural(&(BigUint::one() << 100)), Natural::from_u64(3)),
+            Ratio::new(Natural::from_u64(10), natural(&(BigUint::from(3_u8).pow(50)))),
         ];
         for left in &values {
             for right in &values {
                 let product = left.checked_mul(right).unwrap();
                 assert_eq!(to_big(&product), to_big(left) * to_big(right));
-                let quotient = left.checked_mul(&right.clone().reciprocal()).unwrap();
+                let quotient = left.checked_div(right).unwrap();
                 assert_eq!(to_big(&quotient), to_big(left) / to_big(right));
-                assert_eq!(product.checked_mul(&right.clone().reciprocal()).as_ref(), Some(left));
+                assert_eq!(Some(&quotient), left.checked_mul(&right.clone().reciprocal()).as_ref());
+                assert_eq!(product.checked_div(right).as_ref(), Some(left));
             }
         }
         assert_eq!(ratio(2, 3).checked_mul(&ratio(3, 2)), Some(Ratio::one()));
+        assert_eq!(ratio(2, 3).checked_div(&ratio(2, 3)), Some(Ratio::one()));
+        let half = Ratio::new(natural(&(BigUint::one() << 2048)), Natural::from_u64(1));
+        assert!(half.checked_div(&half.clone().reciprocal()).is_none());
     }
 
     #[test]
