@@ -12,6 +12,9 @@ keywords = ["ucum", "units", "measurement", "no-std"]
 categories = ["science", "no-std", "parser-implementations"]
 include = ["src/**/*", "grammar/ucum.lalrpop", "ucum/**/*", "Cargo.toml", "LICENSE", "README.md"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [dependencies]
 diesel = { version = "2.4.1", default-features = false, optional = true }
 lalrpop-util = { version = "=0.23.2", default-features = false }
