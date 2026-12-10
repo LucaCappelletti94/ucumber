@@ -1,6 +1,6 @@
 //! Units read from text through the grammar and the table.
 
-use core::str::FromStr;
+use core::{fmt, str::FromStr};
 
 use lalrpop_util::ParseError;
 
@@ -12,17 +12,20 @@ use crate::{
     natural::Natural,
     ratio::Ratio,
     special::Shape,
-    table::ARBITRARY_DIMENSIONS,
+    table::{ARBITRARY_DIMENSIONS, ATOMS, PREFIXES},
 };
 
 /// The longest text read as a unit, in bytes (M3).
 pub const MAXIMUM_LENGTH: usize = 256;
 
+/// The symbols of the base units, in the order of their exponents.
+const BASE_UNITS: [&str; 7] = ["m", "s", "g", "rad", "K", "C", "cd"];
+
 /// The exponents of the seven base units and of the arbitrary units.
 type Exponents = [i8; 7 + ARBITRARY_DIMENSIONS];
 
 /// Why a text is no unit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum UnitError {
     /// The text is longer than [`MAXIMUM_LENGTH`] bytes.
     #[error("the unit is {length} bytes long, more than the {MAXIMUM_LENGTH} read")]
@@ -58,7 +61,15 @@ pub enum UnitError {
 }
 
 /// A unit of measure.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Display` writes a canonical form that reads back as an equal unit. A
+/// special unit is written as its prefix and symbol. Any other unit is written
+/// as the numerator of its factor, its base and arbitrary units in the byte
+/// order of their symbols with their exponents, and the denominator of its
+/// factor after a `/`, so `N` is written `1000.g.m.s-2` and `mL` is written
+/// `m3/1000000`. The text of a factor near 2^4096 runs past
+/// [`MAXIMUM_LENGTH`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Unit {
     factor: Ratio,
     exponents: Exponents,
@@ -66,7 +77,7 @@ pub struct Unit {
 }
 
 /// The function of a special unit and the quantity its values count.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct Special {
     function: Function,
     argument: Ratio,
@@ -147,6 +158,79 @@ impl FromStr for Unit {
         let term = read(text)?;
         Ok(Self { factor: term.factor, exponents: term.exponents, special: term.special })
     }
+}
+
+impl fmt::Display for Unit {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(special) = &self.special {
+            let prefix = if self.factor == Ratio::one() {
+                ""
+            } else {
+                PREFIXES
+                    .iter()
+                    .find(|prefix| {
+                        Ratio::from_factor(&prefix.factor).as_ref() == Some(&self.factor)
+                    })
+                    .ok_or(fmt::Error)?
+                    .symbol
+            };
+            return write!(formatter, "{prefix}{}", special.symbol().ok_or(fmt::Error)?);
+        }
+        let (numerator, denominator) = self.factor.terms();
+        let mut separator = "";
+        if !numerator.is_one() {
+            write!(formatter, "{numerator}")?;
+            separator = ".";
+        }
+        let mut components = [("", 0_i8); 7 + ARBITRARY_DIMENSIONS];
+        let mut length = 0_usize;
+        let present = self.exponents.iter().enumerate().filter(|(_, exponent)| **exponent != 0);
+        for (component, (index, exponent)) in components.iter_mut().zip(present) {
+            *component = (symbol(index).ok_or(fmt::Error)?, *exponent);
+            length = length.saturating_add(1);
+        }
+        let components = components.get_mut(..length).unwrap_or_default();
+        components.sort_unstable_by_key(|(symbol, _)| *symbol);
+        for (symbol, exponent) in components.iter() {
+            write!(formatter, "{separator}{symbol}")?;
+            if *exponent != 1 {
+                write!(formatter, "{exponent}")?;
+            }
+            separator = ".";
+        }
+        if separator.is_empty() {
+            formatter.write_str("1")?;
+        }
+        if !denominator.is_one() {
+            write!(formatter, "/{denominator}")?;
+        }
+        Ok(())
+    }
+}
+
+impl Special {
+    /// The symbol of the first atom of the table with this function and
+    /// argument.
+    fn symbol(&self) -> Option<&'static str> {
+        let matches = |scale: &Scale| {
+            matches!(scale, Scale::Special { function, argument }
+                if *function == self.function
+                    && Ratio::from_factor(argument).as_ref() == Some(&self.argument))
+        };
+        ATOMS.iter().find(|atom| matches(&atom.scale)).map(|atom| atom.symbol)
+    }
+}
+
+/// The symbol of a base unit, or of the first atom of the table with an
+/// arbitrary dimension, by the index of its exponent.
+fn symbol(index: usize) -> Option<&'static str> {
+    BASE_UNITS.get(index).copied().or_else(|| {
+        let arbitrary = index.checked_sub(BASE_UNITS.len())?;
+        ATOMS
+            .iter()
+            .find(|atom| atom.dimension.arbitrary.map(usize::from) == Some(arbitrary))
+            .map(|atom| atom.symbol)
+    })
 }
 
 /// Reads a text with the grammar and the table.
@@ -326,7 +410,10 @@ impl Semantics for Reader<'_> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::{MAXIMUM_LENGTH, Unit, UnitError};
+    use crate::table::{ATOMS, PREFIXES};
 
     fn unit(text: &str) -> Unit {
         text.parse().unwrap_or_else(|error| panic!("{text}: {error}"))
@@ -348,6 +435,50 @@ mod tests {
         assert_eq!(unit("[in_i]"), unit("254.10*-4.m"));
         assert_eq!(unit("%[slope]"), unit("[p'diop]"));
         assert_ne!(unit("km"), unit("m"));
+    }
+
+    #[test]
+    fn equal_units_hash_alike() {
+        let units: HashSet<Unit> =
+            ["km", "1000.m", "N", "kg.m/s2", "%[slope]", "[p'diop]"].map(unit).into();
+        assert_eq!(units.len(), 3);
+    }
+
+    #[test]
+    fn a_unit_writes_its_canonical_form() {
+        for (text, written) in [
+            ("km", "1000.m"),
+            ("N", "1000.g.m.s-2"),
+            ("mL", "m3/1000000"),
+            ("%", "1/100"),
+            ("{cells}", "1"),
+            ("/s", "s-1"),
+            ("[IU]/L", "1000.[IU].m-3"),
+            ("[iU]", "[IU]"),
+            ("mCel", "mCel"),
+            ("dB[W]", "dB[W]"),
+            ("%[slope]", "[p'diop]"),
+        ] {
+            assert_eq!(unit(text).to_string(), written, "{text}");
+        }
+    }
+
+    #[test]
+    fn every_simple_unit_writes_a_strict_text_that_reads_back_as_itself() {
+        for atom in &ATOMS {
+            let prefixes = PREFIXES.iter().filter(|_| atom.metric).map(|prefix| prefix.symbol);
+            for prefix in core::iter::once("").chain(prefixes) {
+                let parsed = unit(&format!("{prefix}{}", atom.symbol));
+                let written = parsed.to_string();
+                assert_eq!(
+                    Unit::is_strict(&written),
+                    Ok(true),
+                    "{prefix}{} {written}",
+                    atom.symbol
+                );
+                assert_eq!(unit(&written), parsed, "{prefix}{} {written}", atom.symbol);
+            }
+        }
     }
 
     #[test]
