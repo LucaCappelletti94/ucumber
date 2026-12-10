@@ -1,11 +1,9 @@
-//! Natural numbers below 2^(64 · `LIMBS`) held without allocation. Factors
-//! hold theirs below 2^4096 (M3), and conversions multiply them in wider ones.
+//! Natural numbers below 2^(64 · `LIMBS`), each holding its limbs on the heap
+//! up to the highest nonzero one. Factors hold theirs below 2^4096 (M3), and
+//! conversions multiply them in wider ones.
 
-use core::{
-    cmp::Ordering,
-    iter::{once, repeat},
-    mem::swap,
-};
+use alloc::{vec, vec::Vec};
+use core::{cmp::Ordering, iter::repeat, mem::swap};
 
 /// The number of 64-bit limbs of the numerator and the denominator of a factor.
 pub(crate) const FACTOR_LIMBS: usize = 64;
@@ -13,38 +11,25 @@ pub(crate) const FACTOR_LIMBS: usize = 64;
 /// A natural number below 2^(64 · `LIMBS`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Natural<const LIMBS: usize = FACTOR_LIMBS> {
-    /// Little-endian limbs, zero from `length` on.
-    limbs: [u64; LIMBS],
-    /// The number of limbs up to the highest nonzero one.
-    length: usize,
+    /// Little-endian limbs up to the highest nonzero one, at most `LIMBS`.
+    limbs: Vec<u64>,
 }
 
 impl<const LIMBS: usize> Natural<LIMBS> {
     /// Zero.
-    pub(crate) const ZERO: Self = Self { limbs: [0; LIMBS], length: 0 };
+    pub(crate) const ZERO: Self = Self { limbs: Vec::new() };
 
     /// The natural number of one limb.
     pub(crate) fn from_u64(value: u64) -> Self {
-        let mut natural = Self::ZERO;
-        if let Some(first) = natural.limbs.first_mut() {
-            *first = value;
-        }
-        natural.normalize();
-        natural
+        Self { limbs: if value == 0 { Vec::new() } else { vec![value] } }
     }
 
     /// The natural number of little-endian limbs, if it fits.
     pub(crate) fn from_limbs(limbs: &[u64]) -> Option<Self> {
-        let mut natural = Self::ZERO;
-        let mut source = limbs.iter();
-        for (target, limb) in natural.limbs.iter_mut().zip(&mut source) {
-            *target = *limb;
-        }
-        if source.any(|limb| *limb != 0) {
-            return None;
-        }
-        natural.normalize();
-        Some(natural)
+        let length =
+            limbs.iter().rposition(|limb| *limb != 0).map_or(0, |top| top.saturating_add(1));
+        let limbs = limbs.get(..length).filter(|_| length <= LIMBS)?;
+        Some(Self { limbs: limbs.to_vec() })
     }
 
     /// The natural number written in decimal digits, if it fits.
@@ -64,21 +49,16 @@ impl<const LIMBS: usize> Natural<LIMBS> {
         (!digits.is_empty()).then_some(natural)
     }
 
-    /// The same number with `WIDER` limbs, which hold it when `WIDER` is at
-    /// least `LIMBS`.
+    /// The same number with `WIDER` limbs.
     pub(crate) fn widen<const WIDER: usize>(&self) -> Natural<WIDER> {
-        let mut wide = Natural::<WIDER>::ZERO;
-        for (target, limb) in wide.limbs.iter_mut().zip(self.limbs()) {
-            *target = *limb;
-        }
-        wide.normalize();
-        wide
+        const { assert!(WIDER >= LIMBS, "a wider natural holds every narrower one") };
+        Natural { limbs: self.limbs.clone() }
     }
 
     /// The number of bits up to the highest one.
     pub(crate) fn bits(&self) -> u32 {
-        let Some(top) = self.limbs().last() else { return 0 };
-        let lower = u32::try_from(self.length.saturating_sub(1)).unwrap_or(u32::MAX);
+        let Some(top) = self.limbs.last() else { return 0 };
+        let lower = u32::try_from(self.limbs.len().saturating_sub(1)).unwrap_or(u32::MAX);
         lower
             .saturating_mul(u64::BITS)
             .saturating_add(u64::BITS.saturating_sub(top.leading_zeros()))
@@ -86,55 +66,51 @@ impl<const LIMBS: usize> Natural<LIMBS> {
 
     /// The limbs up to the highest nonzero one.
     pub(crate) fn limbs(&self) -> &[u64] {
-        self.limbs.get(..self.length).unwrap_or_default()
+        &self.limbs
     }
 
     /// Whether the number is zero.
     pub(crate) fn is_zero(&self) -> bool {
-        self.length == 0
+        self.limbs.is_empty()
     }
 
     /// Whether the number is one.
     pub(crate) fn is_one(&self) -> bool {
-        self.limbs() == [1]
+        self.limbs == [1]
     }
 
-    fn normalize(&mut self) {
-        self.normalize_below(LIMBS);
+    /// Drops the zero limbs above the highest nonzero one.
+    fn trim(&mut self) {
+        while self.limbs.last() == Some(&0) {
+            self.limbs.pop();
+        }
     }
 
-    /// Sets the length, given that the limbs from `bound` on are zero.
-    fn normalize_below(&mut self, bound: usize) {
-        self.length = self
-            .limbs
-            .iter()
-            .take(bound)
-            .rposition(|limb| *limb != 0)
-            .map_or(0, |position| position.saturating_add(1));
-    }
-
-    /// Multiplies by `multiplier` and adds `addend`, unless the result does
-    /// not fit.
+    /// Multiplies by a nonzero `multiplier` and adds `addend`, unless the
+    /// result does not fit.
     fn multiply_add(&mut self, multiplier: u64, addend: u64) -> Option<()> {
         let mut carry = addend;
-        for limb in self.limbs.iter_mut().take(self.length) {
+        for limb in &mut self.limbs {
             (*limb, carry) = multiply_limbs(*limb, multiplier, 0, carry);
         }
         if carry != 0 {
-            *self.limbs.get_mut(self.length)? = carry;
+            if self.limbs.len() >= LIMBS {
+                return None;
+            }
+            self.limbs.push(carry);
         }
-        self.normalize_below(self.length.saturating_add(1));
         Some(())
     }
 
     /// The product modulo 2^(64 · `LIMBS`), and whether it reaches that.
     fn overflowing_mul(&self, other: &Self) -> (Self, bool) {
-        let mut product = Self::ZERO;
+        let length = self.limbs.len().saturating_add(other.limbs.len()).min(LIMBS);
+        let mut product = Self { limbs: vec![0; length] };
         let mut overflow = false;
-        for (offset, left) in self.limbs().iter().enumerate().filter(|(_, left)| **left != 0) {
+        for (offset, left) in self.limbs.iter().enumerate().filter(|(_, left)| **left != 0) {
             let mut slots = product.limbs.iter_mut().skip(offset);
             let mut carry = 0;
-            for right in other.limbs() {
+            for right in &other.limbs {
                 let Some(slot) = slots.next() else {
                     overflow = true;
                     break;
@@ -148,7 +124,7 @@ impl<const LIMBS: usize> Natural<LIMBS> {
                 }
             }
         }
-        product.normalize_below(self.length.saturating_add(other.length));
+        product.trim();
         (product, overflow)
     }
 
@@ -165,12 +141,13 @@ impl<const LIMBS: usize> Natural<LIMBS> {
 
     /// Adds a number, dropping what reaches 2^(64 · `LIMBS`).
     pub(crate) fn add(&mut self, other: &Self) {
-        let bound = self.length.max(other.length).saturating_add(1);
+        let length = self.limbs.len().max(other.limbs.len()).saturating_add(1).min(LIMBS);
+        self.limbs.resize(length, 0);
         let mut carry = false;
-        for (limb, right) in self.limbs.iter_mut().zip(other.limbs.iter()).take(bound) {
+        for (limb, right) in self.limbs.iter_mut().zip(other.limbs.iter().chain(repeat(&0))) {
             (*limb, carry) = add_limbs(*limb, *right, carry);
         }
-        self.normalize_below(bound);
+        self.trim();
     }
 
     /// The power, unless it does not fit.
@@ -192,7 +169,7 @@ impl<const LIMBS: usize> Natural<LIMBS> {
 
     fn trailing_zeros(&self) -> u32 {
         let mut zeros: u32 = 0;
-        for limb in self.limbs() {
+        for limb in &self.limbs {
             if *limb != 0 {
                 return zeros.saturating_add(limb.trailing_zeros());
             }
@@ -203,49 +180,53 @@ impl<const LIMBS: usize> Natural<LIMBS> {
 
     /// Divides by 2^`bits`, dropping the remainder.
     pub(crate) fn shift_right(&mut self, bits: u32) {
-        let limbs = usize::try_from(bits / u64::BITS).unwrap_or(LIMBS);
+        let limbs = usize::try_from(bits / u64::BITS)
+            .map_or(self.limbs.len(), |limbs| limbs.min(self.limbs.len()));
+        self.limbs.drain(..limbs);
         let bits = bits % u64::BITS;
-        let bound = self.length.saturating_sub(limbs);
-        let mut shifted = [0; LIMBS];
-        let lower = self.limbs.iter().skip(limbs);
-        let upper = self.limbs.iter().skip(limbs.saturating_add(1)).chain(repeat(&0));
-        for (target, (low, high)) in shifted.iter_mut().zip(lower.zip(upper)).take(bound) {
-            let pair = (u128::from(*high) << u64::BITS) | u128::from(*low);
+        let mut high = 0;
+        for limb in self.limbs.iter_mut().rev() {
+            let low = *limb;
+            let pair = (u128::from(high) << u64::BITS) | u128::from(low);
             // Bits `bits` to `bits + 63` of the pair, the higher ones shifted
             // out of the u128.
-            *target = ((pair << u64::BITS.wrapping_sub(bits)) >> u64::BITS) as u64;
+            *limb = ((pair << u64::BITS.wrapping_sub(bits)) >> u64::BITS) as u64;
+            high = low;
         }
-        self.limbs = shifted;
-        self.normalize_below(bound);
+        self.trim();
     }
 
     /// Multiplies by 2^`bits`, dropping what reaches 2^(64 · `LIMBS`).
     pub(crate) fn shift_left(&mut self, bits: u32) {
         let limbs = usize::try_from(bits / u64::BITS).unwrap_or(LIMBS);
+        if self.is_zero() || limbs >= LIMBS {
+            self.limbs.clear();
+            return;
+        }
         let bits = bits % u64::BITS;
-        let sources = self.length.saturating_add(1);
-        let mut shifted = [0; LIMBS];
-        let lower = once(&0).chain(self.limbs.iter());
-        for (target, (low, high)) in
-            shifted.iter_mut().skip(limbs).zip(lower.zip(self.limbs.iter())).take(sources)
-        {
-            let pair = (u128::from(*high) << u64::BITS) | u128::from(*low);
+        self.limbs.push(0);
+        let mut low = 0;
+        for limb in &mut self.limbs {
+            let high = *limb;
+            let pair = (u128::from(high) << u64::BITS) | u128::from(low);
             // Bits `64 - bits` to `127 - bits` of the pair, the higher ones
             // shifted out of the u128.
-            *target = ((pair << bits) >> u64::BITS) as u64;
+            *limb = ((pair << bits) >> u64::BITS) as u64;
+            low = high;
         }
-        self.limbs = shifted;
-        self.normalize_below(limbs.saturating_add(sources));
+        self.limbs.resize(self.limbs.len().saturating_add(limbs), 0);
+        self.limbs.rotate_right(limbs);
+        self.limbs.truncate(LIMBS);
+        self.trim();
     }
 
     /// Subtracts a number no larger than this one.
     pub(crate) fn subtract(&mut self, other: &Self) {
         let mut borrow = false;
-        let subtrahend = other.limbs().iter().chain(repeat(&0));
-        for (limb, right) in self.limbs.iter_mut().take(self.length).zip(subtrahend) {
+        for (limb, right) in self.limbs.iter_mut().zip(other.limbs.iter().chain(repeat(&0))) {
             (*limb, borrow) = subtract_limbs(*limb, *right, borrow);
         }
-        self.normalize_below(self.length);
+        self.trim();
     }
 
     /// The greatest common divisor, by the binary algorithm.
@@ -285,36 +266,40 @@ impl<const LIMBS: usize> Natural<LIMBS> {
         let (mut remainder, mut odd_divisor) = (self.clone(), divisor.clone());
         remainder.shift_right(zeros);
         odd_divisor.shift_right(zeros);
-        let Some(first_divisor) = odd_divisor.limbs().first().copied() else { return Self::ZERO };
+        let Some(first_divisor) = odd_divisor.limbs.first().copied() else { return Self::ZERO };
         let inverse = inverse(first_divisor);
-        let length = remainder.length.saturating_sub(odd_divisor.length).saturating_add(1);
-        let remainder_length = remainder.length;
-        let mut quotient = Self::ZERO;
-        for (offset, digit) in quotient.limbs.iter_mut().enumerate().take(length) {
-            let mut slots = remainder.limbs.iter_mut().take(remainder_length).skip(offset);
+        let remainder_length = remainder.limbs.len();
+        let length = remainder_length
+            .saturating_sub(odd_divisor.limbs.len())
+            .saturating_add(1)
+            .min(remainder_length);
+        let mut quotient = Self { limbs: vec![0; length] };
+        for (offset, digit) in quotient.limbs.iter_mut().enumerate() {
+            let mut slots = remainder.limbs.iter_mut().skip(offset);
             let Some(first) = slots.next() else { break };
             *digit = first.wrapping_mul(inverse);
             *first = 0;
             let (_, mut carry) = multiply_limbs(first_divisor, *digit, 0, 0);
             let mut borrow = false;
             for (slot, divisor_limb) in
-                slots.zip(odd_divisor.limbs().iter().skip(1).chain(repeat(&0)))
+                slots.zip(odd_divisor.limbs.iter().skip(1).chain(repeat(&0)))
             {
                 let (low, high) = multiply_limbs(*divisor_limb, *digit, 0, carry);
                 (*slot, borrow) = subtract_limbs(*slot, low, borrow);
                 carry = high;
             }
         }
-        quotient.normalize();
+        quotient.trim();
         quotient
     }
 }
 
 impl<const LIMBS: usize> Ord for Natural<LIMBS> {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.length
-            .cmp(&other.length)
-            .then_with(|| self.limbs().iter().rev().cmp(other.limbs().iter().rev()))
+        self.limbs
+            .len()
+            .cmp(&other.limbs.len())
+            .then_with(|| self.limbs.iter().rev().cmp(other.limbs.iter().rev()))
     }
 }
 
