@@ -129,18 +129,7 @@ impl Unit {
     /// [`UnitError::Factor`] when the factor reaches 2^4096, and
     /// [`UnitError::Special`] when either unit is on no ratio scale.
     pub fn product(&self, other: &Self) -> Result<Self, UnitError> {
-        if self.special.is_some() || other.special.is_some() {
-            return Err(UnitError::Special);
-        }
-        let mut exponents = self.exponents;
-        for (power, other) in exponents.iter_mut().zip(other.exponents) {
-            *power = bounded(power.checked_add(other))?;
-        }
-        Ok(Self {
-            factor: self.factor.checked_mul(&other.factor).ok_or(UnitError::Factor)?,
-            exponents,
-            special: None,
-        })
+        self.combine(other, false)
     }
 
     /// The quotient of two units, as the text joining them with `/` reads.
@@ -149,7 +138,27 @@ impl Unit {
     ///
     /// As [`Unit::product`].
     pub fn quotient(&self, other: &Self) -> Result<Self, UnitError> {
-        self.product(&other.power(-1)?)
+        self.combine(other, true)
+    }
+
+    /// The product with `other`, or with its reciprocal, which has the
+    /// negated exponents and the reciprocal factor.
+    fn combine(&self, other: &Self, reciprocal: bool) -> Result<Self, UnitError> {
+        if self.special.is_some() || other.special.is_some() {
+            return Err(UnitError::Special);
+        }
+        let mut exponents = self.exponents;
+        for (power, other) in exponents.iter_mut().zip(other.exponents) {
+            let combined =
+                if reciprocal { power.checked_sub(other) } else { power.checked_add(other) };
+            *power = bounded(combined)?;
+        }
+        let factor = if reciprocal {
+            self.factor.checked_div(&other.factor)
+        } else {
+            self.factor.checked_mul(&other.factor)
+        };
+        Ok(Self { factor: factor.ok_or(UnitError::Factor)?, exponents, special: None })
     }
 
     /// The unit raised to an exponent.
@@ -751,6 +760,32 @@ mod tests {
             assert_eq!(unit(text).power(exponent), Ok(unit(power)), "{text} {exponent}");
         }
         assert_eq!(Unit::one(), unit("1"));
+    }
+
+    #[test]
+    fn a_quotient_is_the_product_with_the_reciprocal() {
+        let texts = [
+            "1",
+            "m",
+            "m127",
+            "m-127",
+            "kg.s-2",
+            "[pi]10",
+            "/[pi]10",
+            "10*-3.mol/L",
+            "[IU]",
+            "Cel",
+        ];
+        for left in texts {
+            for right in texts {
+                let (left_unit, right_unit) = (unit(left), unit(right));
+                assert_eq!(
+                    left_unit.quotient(&right_unit),
+                    right_unit.power(-1).and_then(|reciprocal| left_unit.product(&reciprocal)),
+                    "{left} {right}"
+                );
+            }
+        }
     }
 
     #[test]
