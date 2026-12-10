@@ -1,7 +1,7 @@
 //! The functions of the special units (§21), which the table names and only the
 //! prose of the specification defines.
 
-use crate::{conversion::ConversionError, lookup::Function};
+use crate::{conversion::ConversionError, exact::Rational, lookup::Function};
 
 /// How the values of a special unit count the quantity of its argument.
 pub(crate) enum Shape {
@@ -71,23 +71,49 @@ impl Function {
 }
 
 impl Curve {
-    /// The value of the function at `x`.
-    pub(crate) fn forward(self, x: f64) -> Result<f64, ConversionError> {
+    /// The value of the function at `x`. An `x` beyond the normal `f64`s
+    /// enters a logarithm or a square root as `y · 2^k`, with `y` near 1.
+    pub(crate) fn forward(self, x: Rational) -> Result<Rational, ConversionError> {
         match self {
-            Self::Tangent => Ok(100.0 * libm::tan(x)),
+            Self::Tangent => {
+                let x = x.into_f64().ok_or(ConversionError::Range)?;
+                Ok(Rational::from_f64(100.0 * libm::tan(x)))
+            }
             Self::Logarithm { base, multiplier } => {
-                if x <= 0.0 {
+                if x.is_negative() || x.is_zero() {
                     return Err(ConversionError::Domain);
                 }
-                Ok(f64::from(multiplier) * base.logarithm(x))
+                let (y, k) = split(x)?;
+                let x = libm::scalbn(y, k);
+                let logarithm = if x.is_normal() {
+                    base.logarithm(x)
+                } else {
+                    base.logarithm(y) + f64::from(k) * base.logarithm(2.0)
+                };
+                Ok(Rational::from_f64(f64::from(multiplier) * logarithm))
             }
             Self::SquareRoot => {
-                if x < 0.0 {
+                if x.is_negative() {
                     return Err(ConversionError::Domain);
                 }
-                Ok(libm::sqrt(x))
+                if x.is_zero() {
+                    return Ok(x);
+                }
+                let (y, k) = split(x)?;
+                let x = libm::scalbn(y, k);
+                if x.is_normal() {
+                    return Ok(Rational::from_f64(libm::sqrt(x)));
+                }
+                let odd = k & 1;
+                let root = libm::sqrt(libm::scalbn(y, odd));
+                Ok(Rational::from_f64(root).scale(i64::from(k.wrapping_sub(odd) >> 1)))
             }
         }
+    }
+
+    /// Whether the function takes the value `y`.
+    pub(crate) fn takes(self, y: &Rational) -> bool {
+        self != Self::SquareRoot || !y.is_negative()
     }
 
     /// The `x` at which the function takes the value `y`.
@@ -104,6 +130,13 @@ impl Curve {
         };
         if x.is_finite() { Ok(x) } else { Err(ConversionError::Range) }
     }
+}
+
+/// `(y, k)` such that a nonzero `x` is `y · 2^k` up to the rounding of `y`,
+/// which lies between 1/2 and 2.
+fn split(x: Rational) -> Result<(f64, i32), ConversionError> {
+    let (y, k) = x.split().ok_or(ConversionError::Range)?;
+    Ok((y, i32::try_from(k).map_err(|_| ConversionError::Range)?))
 }
 
 impl Base {

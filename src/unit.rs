@@ -11,7 +11,7 @@ use crate::{
     lookup::{self, Function, Scale},
     natural::Natural,
     ratio::Ratio,
-    special::{Curve, Shape},
+    special::Shape,
     table::ARBITRARY_DIMENSIONS,
 };
 
@@ -121,10 +121,6 @@ impl Unit {
             Shape::Affine { hundredths } => {
                 let offset = Rational::from_fraction(hundredths, 100);
                 Map::Affine { scale: argument.mul(&scale), offset: argument.mul(&offset) }
-            }
-            // The tangent is taken of the angle in radians (M4).
-            Shape::Curve(Curve::Tangent) => {
-                Map::Curve { curve: Curve::Tangent, prefix: scale, argument: Rational::one() }
             }
             Shape::Curve(curve) => Map::Curve { curve, prefix: scale, argument },
         }
@@ -276,6 +272,10 @@ impl Semantics for Reader<'_> {
         }
         let special = match &atom.scale {
             Scale::Ratio => None,
+            // The tangent is taken of the angle in radians (M4).
+            Scale::Special { function: Function::TangentTimes100, .. } => {
+                Some(Special { function: Function::TangentTimes100, argument: Ratio::one() })
+            }
             Scale::Special { function, argument } => {
                 Some(Special {
                     function: *function,
@@ -346,6 +346,7 @@ mod tests {
         assert_eq!(unit("{cells}"), unit("1"));
         assert_eq!(unit("10*3"), unit("1000"));
         assert_eq!(unit("[in_i]"), unit("254.10*-4.m"));
+        assert_eq!(unit("%[slope]"), unit("[p'diop]"));
         assert_ne!(unit("km"), unit("m"));
     }
 

@@ -46,11 +46,6 @@ impl Rational {
         Self::from_fraction(0, 1)
     }
 
-    /// One.
-    pub(crate) fn one() -> Self {
-        Self::from_fraction(1, 1)
-    }
-
     /// `numerator / denominator`, for a nonzero denominator.
     pub(crate) fn from_fraction(numerator: u64, denominator: u64) -> Self {
         Self {
@@ -92,6 +87,25 @@ impl Rational {
     /// Whether the number is zero.
     pub(crate) fn is_zero(&self) -> bool {
         self.numerator.is_zero()
+    }
+
+    /// Whether the number lies below zero.
+    pub(crate) fn is_negative(&self) -> bool {
+        self.negative && !self.is_zero()
+    }
+
+    /// The number times `2^power`.
+    pub(crate) fn scale(self, power: i64) -> Self {
+        Self { exponent: self.exponent.saturating_add(power), ..self }
+    }
+
+    /// `(y, k)` such that the number is `y · 2^k` up to the rounding of `y`,
+    /// the nearest `f64` between 1/2 and 2, for a nonzero number.
+    pub(crate) fn split(self) -> Option<(f64, i64)> {
+        let difference =
+            i64::from(self.numerator.bits()).wrapping_sub(i64::from(self.denominator.bits()));
+        let power = self.exponent.saturating_add(difference);
+        Some((Self { exponent: difference.wrapping_neg(), ..self }.into_f64()?, power))
     }
 
     /// The product.
@@ -301,7 +315,7 @@ mod tests {
 
     /// `numerator / denominator` with the 64 limbs of a factor term each.
     fn wide(numerator: &BigInt, denominator: &BigInt) -> (Rational, BigRational) {
-        let mut rational = Rational::one();
+        let mut rational = Rational::from_fraction(1, 1);
         rational.numerator = Wide::from_limbs(&numerator.to_u64_digits().1).unwrap();
         rational.denominator = Wide::from_limbs(&denominator.to_u64_digits().1).unwrap();
         (rational, BigRational::new(numerator.clone(), denominator.clone()))

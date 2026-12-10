@@ -51,6 +51,9 @@ pub(crate) fn convert(value: f64, from: &Map, to: &Map) -> Result<f64, Conversio
         && curve == target_curve
         && argument == target_argument
     {
+        if !curve.takes(&value) {
+            return Err(ConversionError::Domain);
+        }
         return round(value.mul(prefix).div(target_prefix));
     }
     let quantity = match from {
@@ -63,13 +66,7 @@ pub(crate) fn convert(value: f64, from: &Map, to: &Map) -> Result<f64, Conversio
     match to {
         Map::Affine { scale, offset } => round(quantity.sub(offset).div(scale)),
         Map::Curve { curve, prefix, argument } => {
-            let exact = quantity.div(argument);
-            let nonzero = !exact.is_zero();
-            let counted = round(exact)?;
-            if counted == 0.0 && nonzero {
-                return Err(ConversionError::Range);
-            }
-            round(Rational::from_f64(curve.forward(counted)?).div(prefix))
+            round(curve.forward(quantity.div(argument))?.div(prefix))
         }
     }
 }
@@ -197,6 +194,15 @@ mod tests {
     }
 
     #[test]
+    fn functions_take_amounts_beyond_the_normal_range_exactly() {
+        assert_near(5e-324, "umol/L", "[pH]", 329.306_215_343_115_8);
+        assert_near(1e-310, "umol/L", "[pH]", 316.0);
+        assert_near(1e-310, "pW", "B[kW]", -325.0);
+        assert_near(1.0, "10*-127.10*-127.10*-127", "B", -381.0);
+        assert_near(1e-300, "um2/s3", "[m/s2/Hz^(1/2)]", 1e-156);
+    }
+
+    #[test]
     fn values_outside_a_function_or_the_range_are_refused() {
         assert_eq!(convert(1.0, "m", "s"), Err(ConversionError::Incommensurable));
         assert_eq!(convert(1.0, "Cel", "[pH]"), Err(ConversionError::Incommensurable));
@@ -209,6 +215,9 @@ mod tests {
         assert_eq!(convert(-400.0, "[pH]", "mol/L"), Err(ConversionError::Range));
         assert_eq!(convert(1.0, "10*127.10*127.10*127", "1"), Err(ConversionError::Range));
         assert_converts(1.0, "10*-127.10*-127.10*-127", "1", 0.0);
-        assert_eq!(convert(1.0, "10*-127.10*-127.10*-127", "B"), Err(ConversionError::Range));
+        assert_eq!(
+            convert(-1.0, "[m/s2/Hz^(1/2)]", "[m/s2/Hz^(1/2)]"),
+            Err(ConversionError::Domain)
+        );
     }
 }
