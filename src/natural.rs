@@ -249,13 +249,31 @@ impl<const LIMBS: usize> Natural<LIMBS> {
         self.trim();
     }
 
-    /// The greatest common divisor, by the binary algorithm.
+    /// The remainder by a nonzero `divisor`.
+    fn remainder_limb(&self, divisor: u64) -> u64 {
+        self.limbs.iter().rev().fold(0, |remainder, limb| {
+            let dividend = (u128::from(remainder) << u64::BITS) | u128::from(*limb);
+            dividend
+                .checked_rem(u128::from(divisor))
+                .and_then(|rest| u64::try_from(rest).ok())
+                .unwrap_or_default()
+        })
+    }
+
+    /// The greatest common divisor. With a one-limb operand it is that of the
+    /// limb and the remainder of the other by it, and otherwise it comes from
+    /// the binary algorithm.
     pub(crate) fn gcd(&self, other: &Self) -> Self {
         if self.is_zero() {
             return other.clone();
         }
         if other.is_zero() {
             return self.clone();
+        }
+        match (self.limbs(), other.limbs()) {
+            ([limb], _) => return Self::from_u64(gcd_limb(*limb, other.remainder_limb(*limb))),
+            (_, [limb]) => return Self::from_u64(gcd_limb(*limb, self.remainder_limb(*limb))),
+            _ => {}
         }
         let (mut odd, mut other_odd) = (self.clone(), other.clone());
         let (zeros, other_zeros) = (odd.trailing_zeros(), other_odd.trailing_zeros());
@@ -562,6 +580,16 @@ mod tests {
         let right = &shared * BigUint::from(11_u8).pow(90) * 2_u8;
         assert_eq!(big(&natural(&left).gcd(&natural(&right))), shared);
         assert_eq!(Natural::ZERO.gcd(&Natural::from_u64(6)), Natural::from_u64(6));
+        let avogadro = BigUint::from(602_214_076_u64) * BigUint::from(10_u8).pow(15);
+        let divisors = [1, 2, 3, 7, 1000, 10_u64.pow(18), 1 << 63, u64::MAX];
+        for large in samples.iter().chain([&avogadro, &(&avogadro * &avogadro)]) {
+            for divisor in divisors {
+                let expected = large.gcd(&BigUint::from(divisor));
+                let small = Natural::from_u64(divisor);
+                assert_eq!(big(&natural(large).gcd(&small)), expected, "{large} {divisor}");
+                assert_eq!(big(&small.gcd(&natural(large))), expected, "{divisor} {large}");
+            }
+        }
     }
 
     #[test]
