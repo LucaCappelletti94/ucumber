@@ -1,6 +1,9 @@
 //! The shapes of the generated table and the lookup of a simple unit in it.
 
-use crate::table::{ATOMS, PREFIXES};
+use crate::{
+    hash::{bucket, hash, slot},
+    table::{ATOMS, DISPLACEMENTS, PREFIXES, SLOT_ATOMS, SLOT_PREFIXES},
+};
 
 /// A positive rational number whose numerator and denominator are coprime,
 /// written as little-endian 64-bit limbs without trailing zero limbs.
@@ -96,20 +99,21 @@ pub(crate) struct Atom {
 /// Finds the prefix and atom a simple unit is spelled with.
 ///
 /// The table generator checks that at most one prefix and metric atom spell a
-/// symbol and that no such spelling is itself an atom.
+/// symbol and that no such spelling is itself an atom, and writes a perfect
+/// hash table over every spelling. Each slot holds the index of its atom and
+/// of its prefix, the largest index of the type for none, so the symbol of the
+/// one slot a symbol hashes to decides.
 pub(crate) fn simple(symbol: &str) -> Option<(Option<&'static Prefix>, &'static Atom)> {
-    if let Some(atom) = atom(symbol) {
-        return Some((None, atom));
-    }
-    PREFIXES.iter().find_map(|prefix| {
-        let atom = atom(symbol.strip_prefix(prefix.symbol)?)?;
-        atom.metric.then_some((Some(prefix), atom))
-    })
-}
-
-fn atom(symbol: &str) -> Option<&'static Atom> {
-    let index = ATOMS.binary_search_by(|atom| atom.symbol.cmp(symbol)).ok()?;
-    ATOMS.get(index)
+    let hash = hash(symbol.as_bytes());
+    let displacement = DISPLACEMENTS.get(bucket(hash, DISPLACEMENTS.len()))?;
+    let slot = slot(hash, *displacement, SLOT_ATOMS.len());
+    let atom = ATOMS.get(usize::from(*SLOT_ATOMS.get(slot)?))?;
+    let prefix = PREFIXES.get(usize::from(*SLOT_PREFIXES.get(slot)?));
+    let rest = match prefix {
+        Some(prefix) => symbol.strip_prefix(prefix.symbol)?,
+        None => symbol,
+    };
+    (rest == atom.symbol).then_some((prefix, atom))
 }
 
 #[cfg(test)]

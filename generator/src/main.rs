@@ -14,7 +14,10 @@ use anyhow::{Context, bail};
 mod essence;
 #[path = "../../src/grammar.rs"]
 mod grammar;
+#[path = "../../src/hash.rs"]
+mod hash;
 mod lexer;
+mod perfect;
 mod properties;
 mod render;
 mod resolve;
@@ -62,7 +65,7 @@ fn table(root: &Path) -> anyhow::Result<()> {
         )
     })?;
     let resolved = resolve::resolve(&essence, &units)?;
-    let source = render::render(&essence, &resolved)?;
+    let source = render::render(&essence, &resolved, &units)?;
     fs::write(root.join("src/table.rs"), source).context("writing src/table.rs")?;
     fs::write(root.join("fuzz/ucum.dict"), render::dictionary(&essence)?)
         .context("writing fuzz/ucum.dict")?;

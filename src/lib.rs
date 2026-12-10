@@ -6,6 +6,7 @@ extern crate alloc;
 mod conversion;
 mod exact;
 mod grammar;
+mod hash;
 mod lookup;
 mod natural;
 mod ratio;
