@@ -3,7 +3,7 @@
 use crate::{exact::Rational, special::Curve};
 
 /// Why a value does not convert.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum ConversionError {
     /// The units measure different kinds of quantity.
     #[error("the units measure different kinds of quantity")]

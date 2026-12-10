@@ -3,13 +3,13 @@
 //! conversions multiply them in wider ones.
 
 use alloc::{vec, vec::Vec};
-use core::{cmp::Ordering, iter::repeat, mem::swap};
+use core::{cmp::Ordering, fmt, iter::repeat, mem::swap};
 
 /// The number of 64-bit limbs of the numerator and the denominator of a factor.
 pub(crate) const FACTOR_LIMBS: usize = 64;
 
 /// A natural number below 2^(64 · `LIMBS`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct Natural<const LIMBS: usize = FACTOR_LIMBS> {
     /// Little-endian limbs up to the highest nonzero one, at most `LIMBS`.
     limbs: Vec<u64>,
@@ -84,6 +84,22 @@ impl<const LIMBS: usize> Natural<LIMBS> {
         while self.limbs.last() == Some(&0) {
             self.limbs.pop();
         }
+    }
+
+    /// Divides by a nonzero `divisor` and returns the remainder.
+    fn divide_limb(&mut self, divisor: u64) -> u64 {
+        let mut remainder: u64 = 0;
+        for limb in self.limbs.iter_mut().rev() {
+            let dividend = (u128::from(remainder) << u64::BITS) | u128::from(*limb);
+            let divisor = u128::from(divisor);
+            let quotient =
+                dividend.checked_div(divisor).and_then(|value| u64::try_from(value).ok());
+            let rest = dividend.checked_rem(divisor).and_then(|value| u64::try_from(value).ok());
+            *limb = quotient.unwrap_or_default();
+            remainder = rest.unwrap_or_default();
+        }
+        self.trim();
+        remainder
     }
 
     /// Multiplies by a nonzero `multiplier` and adds `addend`, unless the
@@ -309,6 +325,22 @@ impl<const LIMBS: usize> PartialOrd for Natural<LIMBS> {
     }
 }
 
+impl<const LIMBS: usize> fmt::Display for Natural<LIMBS> {
+    /// Writes the decimal digits.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        /// 10^19, the largest power of ten below 2^64.
+        const CHUNK: u64 = 10_000_000_000_000_000_000;
+        let mut rest = self.clone();
+        let mut chunks = Vec::new();
+        while !rest.is_zero() {
+            chunks.push(rest.divide_limb(CHUNK));
+        }
+        let mut chunks = chunks.iter().rev();
+        write!(formatter, "{}", chunks.next().unwrap_or(&0))?;
+        chunks.try_for_each(|chunk| write!(formatter, "{chunk:019}"))
+    }
+}
+
 /// `left · right + addend + carry` as the low and the high limb. The sum
 /// stays below 2^128.
 fn multiply_limbs(left: u64, right: u64, addend: u64, carry: u64) -> (u64, u64) {
@@ -452,6 +484,15 @@ mod tests {
         assert!(Natural::from_decimal(&"9".repeat(1300)).is_none());
         for invalid in ["", "1a", "-1", " 1"] {
             assert!(Natural::from_decimal(invalid).is_none(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn decimals_are_written_like_big_integers() {
+        let powers = [0_u32, 19, 38].map(|power| BigUint::from(10_u8).pow(power));
+        let samples = samples().into_iter().chain(powers).chain([BigUint::zero()]);
+        for sample in samples {
+            assert_eq!(natural(&sample).to_string(), sample.to_string());
         }
     }
 

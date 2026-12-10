@@ -1,5 +1,7 @@
 //! Positive rational numbers in lowest terms, the factors of units (M3).
 
+use core::fmt;
+
 use crate::{
     lookup::Factor,
     natural::{FACTOR_LIMBS, Natural, gcd_limb},
@@ -7,16 +9,43 @@ use crate::{
 
 /// A positive rational number whose coprime numerator and denominator each lie
 /// below 2^4096.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct Ratio(Terms);
 
 /// The numerator and the denominator, in machine words while both fit one.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Terms {
     /// Both terms lie below 2^64.
     Small { numerator: u64, denominator: u64 },
     /// A term reaches 2^64.
     Large { numerator: Natural, denominator: Natural },
+}
+
+/// A term of a ratio, written in decimal digits.
+pub(crate) enum Decimal<'ratio> {
+    /// A term below 2^64.
+    Small(u64),
+    /// A term of a ratio with a term that reaches 2^64.
+    Large(&'ratio Natural),
+}
+
+impl Decimal<'_> {
+    /// Whether the term is one.
+    pub(crate) fn is_one(&self) -> bool {
+        match self {
+            Self::Small(term) => *term == 1,
+            Self::Large(term) => term.is_one(),
+        }
+    }
+}
+
+impl fmt::Display for Decimal<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Small(term) => write!(formatter, "{term}"),
+            Self::Large(term) => write!(formatter, "{term}"),
+        }
+    }
 }
 
 impl Ratio {
@@ -82,6 +111,18 @@ impl Ratio {
         match &self.0 {
             Terms::Small { denominator, .. } => Natural::from_u64(*denominator),
             Terms::Large { denominator, .. } => denominator.widen(),
+        }
+    }
+
+    /// The numerator and the denominator.
+    pub(crate) fn terms(&self) -> (Decimal<'_>, Decimal<'_>) {
+        match &self.0 {
+            Terms::Small { numerator, denominator } => {
+                (Decimal::Small(*numerator), Decimal::Small(*denominator))
+            }
+            Terms::Large { numerator, denominator } => {
+                (Decimal::Large(numerator), Decimal::Large(denominator))
+            }
         }
     }
 

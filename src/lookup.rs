@@ -23,7 +23,7 @@ pub(crate) struct Dimension {
 
 /// One of the functions of the special units (§21), named as the table names
 /// it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Function {
     /// `Cel`.
     Celsius,
