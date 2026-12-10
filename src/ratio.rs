@@ -1,6 +1,6 @@
 //! Positive rational numbers in lowest terms, the factors of units.
 
-use core::{fmt, mem::swap};
+use core::fmt;
 
 use crate::{
     lookup::Factor,
@@ -160,11 +160,11 @@ impl Ratio {
             ));
         }
         let (numerator, denominator): (Natural, Natural) = (self.numerator(), self.denominator());
-        let (mut other_numerator, mut other_denominator): (Natural, Natural) =
-            (other.numerator(), other.denominator());
-        if reciprocal {
-            swap(&mut other_numerator, &mut other_denominator);
-        }
+        let (other_numerator, other_denominator): (Natural, Natural) = if reciprocal {
+            (other.denominator(), other.numerator())
+        } else {
+            (other.numerator(), other.denominator())
+        };
         let left = numerator.gcd(&other_denominator);
         let right = other_numerator.gcd(&denominator);
         let product_numerator =
