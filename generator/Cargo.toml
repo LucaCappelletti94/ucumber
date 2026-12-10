@@ -9,11 +9,13 @@ description = "Writes the parser and the unit table that ucumber commits."
 [dependencies]
 anyhow = "1.0"
 lalrpop = { version = "=0.23.2", default-features = false }
-lalrpop-util = { version = "=0.23.2", default-features = false, features = ["lexer"] }
+lalrpop-util = { version = "=0.23.2", default-features = false }
 num-bigint = "0.4.6"
 num-integer = "0.1.46"
 num-rational = "0.4.2"
 num-traits = "0.2.19"
+regex-automata = { version = "0.4.19", default-features = false, features = ["std", "syntax", "dfa-build"] }
+regex-syntax = { version = "0.8.12", default-features = false }
 roxmltree = "0.21.1"
 thiserror = "2.0"
 

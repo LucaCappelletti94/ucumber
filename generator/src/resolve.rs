@@ -10,7 +10,7 @@ use num_traits::{One, Pow, Zero};
 
 use crate::{
     essence::{Definition, Essence},
-    grammar::{Exponent, Semantics, Sign, UnitParser},
+    grammar::{Exponent, Semantics, Sign, Token, Tokens, UnitParser},
     properties::Spelling,
 };
 
@@ -268,7 +268,7 @@ pub fn resolve(
                 Definition::Base { .. } => continue,
             };
             let evaluator = Evaluator { units, prefixes: &prefixes, resolved: &resolved };
-            let quantity = match parser.parse(&evaluator, unit) {
+            let quantity = match parser.parse(&evaluator, Tokens::new(unit)) {
                 Ok(quantity) => {
                     quantity
                         .times(Quantity::number(decimal(value)?))
@@ -316,7 +316,7 @@ pub fn resolve(
 fn blocked(
     symbol: &str,
     definition: &str,
-    error: ParseError<usize, lalrpop_util::lexer::Token<'_>, Blocked>,
+    error: ParseError<usize, Token<'_>, Blocked>,
 ) -> ResolveError {
     let symbol = symbol.to_owned();
     match error {

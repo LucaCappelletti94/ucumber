@@ -1,24 +1,19 @@
 //! Units read from text through the grammar and the table.
 
-use alloc::boxed::Box;
 use core::str::FromStr;
 
 use lalrpop_util::ParseError;
-use once_cell::race::OnceBox;
 
 use crate::{
     conversion::{self, ConversionError, Map},
     exact::Rational,
-    grammar::{Exponent, Semantics, Sign, UnitParser},
+    grammar::{Exponent, Semantics, Sign, Tokens, UnitParser},
     lookup::{self, Function, Scale},
     natural::Natural,
     ratio::Ratio,
-    special::{Curve, Shape},
+    special::Shape,
     table::ARBITRARY_DIMENSIONS,
 };
-
-/// The parser, whose lexer takes longer to build than a unit takes to read.
-static PARSER: OnceBox<UnitParser> = OnceBox::new();
 
 /// The longest text read as a unit, in bytes (M3).
 pub const MAXIMUM_LENGTH: usize = 256;
@@ -127,10 +122,6 @@ impl Unit {
                 let offset = Rational::from_fraction(hundredths, 100);
                 Map::Affine { scale: argument.mul(&scale), offset: argument.mul(&offset) }
             }
-            // The tangent is taken of the angle in radians (M4).
-            Shape::Curve(Curve::Tangent) => {
-                Map::Curve { curve: Curve::Tangent, prefix: scale, argument: Rational::one() }
-            }
             Shape::Curve(curve) => Map::Curve { curve, prefix: scale, argument },
         }
     }
@@ -164,8 +155,7 @@ fn read(text: &str) -> Result<Term, UnitError> {
         return Err(UnitError::TooLong { length: text.len() });
     }
     let reader = Reader { text };
-    let parser = PARSER.get_or_init(|| Box::new(UnitParser::new()));
-    parser.parse(&reader, text).map_err(|error| {
+    UnitParser::new().parse(&reader, Tokens::new(text)).map_err(|error| {
         match error {
             ParseError::InvalidToken { location }
             | ParseError::UnrecognizedEof { location, .. } => {
@@ -282,6 +272,10 @@ impl Semantics for Reader<'_> {
         }
         let special = match &atom.scale {
             Scale::Ratio => None,
+            // The tangent is taken of the angle in radians (M4).
+            Scale::Special { function: Function::TangentTimes100, .. } => {
+                Some(Special { function: Function::TangentTimes100, argument: Ratio::one() })
+            }
             Scale::Special { function, argument } => {
                 Some(Special {
                     function: *function,
@@ -352,6 +346,7 @@ mod tests {
         assert_eq!(unit("{cells}"), unit("1"));
         assert_eq!(unit("10*3"), unit("1000"));
         assert_eq!(unit("[in_i]"), unit("254.10*-4.m"));
+        assert_eq!(unit("%[slope]"), unit("[p'diop]"));
         assert_ne!(unit("km"), unit("m"));
     }
 

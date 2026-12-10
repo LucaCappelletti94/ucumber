@@ -34,6 +34,10 @@ jobs:
           context-min-tokens: 30
           all-targets: true
           max-comments: 20
+          exclude: |
+            src/table.rs
+            src/tokens.rs
+            src/ucum.rs
           pr-number: ${{ github.event.pull_request.number }}
           mode: prepare
           payload: ${{ runner.temp }}/echoes-payload

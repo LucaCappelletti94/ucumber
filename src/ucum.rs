@@ -1,8 +1,9 @@
 // auto-generated: "lalrpop 0.23.2"
-// sha3: 22c36593dc38f2fa150e5febdd59ba2c9130aea11a70a567c369a7aff9a5df6c
+// sha3: e3f1554beb2f4f683c15a25cc4ef1a5092a7edf0325ec0bc14e505b1a739b0ef
 // features: 
 use lalrpop_util::ParseError;
 use crate::grammar::{Exponent, Semantics, Sign};
+use crate::grammar::{Token, tokens};
 #[allow(unused_extern_crates)]
 extern crate lalrpop_util as __lalrpop_util;
 #[allow(unused_imports)]
@@ -16,94 +17,96 @@ mod __parse__Unit {
 
     use lalrpop_util::ParseError;
     use crate::grammar::{Exponent, Semantics, Sign};
+    use crate::grammar::{Token, tokens};
     #[allow(unused_extern_crates)]
     extern crate lalrpop_util as __lalrpop_util;
     #[allow(unused_imports)]
     use self::__lalrpop_util::state_machine as __state_machine;
     #[allow(unused_extern_crates)]
     extern crate alloc;
-    use self::__lalrpop_util::lexer::Token;
+    use super::__ToTriple;
     #[allow(dead_code)]
     pub(crate) enum __Symbol<'input, S>
      where S: Semantics
      {
         Variant0(&'input str),
-        Variant1(Option<&'input str>),
-        Variant2(S::Value),
-        Variant3(Exponent<'input>),
-        Variant4(Option<Exponent<'input>>),
+        Variant1(Token<'input>),
+        Variant2(Option<&'input str>),
+        Variant3(S::Value),
+        Variant4(Exponent<'input>),
+        Variant5(Option<Exponent<'input>>),
     }
     const __ACTION: &[i8] = &[
         // State 0
-        0, 4, 17, 16, 2, 0, 0, 0, 0, 3,
+        4, 17, 0, 16, 0, 3, 2, 0, 0, 0,
         // State 1
-        0, 4, 17, 16, 2, 0, 0, 0, 0, 0,
+        4, 17, 0, 16, 0, 0, 2, 0, 0, 0,
         // State 2
-        0, 4, 17, 16, 2, 0, 0, 0, 0, 0,
+        4, 17, 0, 16, 0, 0, 2, 0, 0, 0,
         // State 3
-        27, 0, 26, -4, 0, -4, 7, 8, -4, -4,
+        0, 26, 27, -4, -4, -4, 0, -4, 7, 8,
         // State 4
-        0, 4, 17, 16, 2, 0, 0, 0, 0, 0,
+        4, 17, 0, 16, 0, 0, 2, 0, 0, 0,
         // State 5
-        0, 4, 17, 16, 2, 0, 0, 0, 0, 0,
+        4, 17, 0, 16, 0, 0, 2, 0, 0, 0,
         // State 6
-        27, 0, 26, 0, 0, 0, 0, 0, 0, 0,
+        0, 26, 27, 0, 0, 0, 0, 0, 0, 0,
         // State 7
-        27, 0, 26, 0, 0, 0, 0, 0, 0, 0,
+        0, 26, 27, 0, 0, 0, 0, 0, 0, 0,
         // State 8
-        0, 4, 17, 16, 2, 0, 0, 0, 0, 0,
+        4, 17, 0, 16, 0, 0, 2, 0, 0, 0,
         // State 9
-        0, 4, 17, 16, 2, 0, 0, 0, 0, 0,
+        4, 17, 0, 16, 0, 0, 2, 0, 0, 0,
         // State 10
-        0, 0, 0, 18, 0, -12, 0, 0, -12, -12,
+        0, 0, 0, 18, -12, -12, 0, -12, 0, 0,
         // State 11
-        0, 0, 0, 0, 0, 0, 0, 0, 5, 6,
+        0, 0, 0, 0, 5, 6, 0, 0, 0, 0,
         // State 12
-        0, 0, 0, 0, 0, 0, 0, 0, -25, -25,
+        0, 0, 0, 0, -25, -25, 0, 0, 0, 0,
         // State 13
-        0, 0, 0, 0, 0, 0, 0, 0, -8, -8,
+        0, 0, 0, 0, -8, -8, 0, 0, 0, 0,
         // State 14
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         // State 15
-        0, 0, 0, 0, 0, -13, 0, 0, -13, -13,
+        0, 0, 0, 0, -13, -13, 0, -13, 0, 0,
         // State 16
-        0, 0, 0, 23, 0, -15, 0, 0, -15, -15,
+        0, 0, 0, 23, -15, -15, 0, -15, 0, 0,
         // State 17
-        0, 0, 0, 0, 0, -11, 0, 0, -11, -11,
+        0, 0, 0, 0, -11, -11, 0, -11, 0, 0,
         // State 18
-        0, 0, 0, 0, 0, -27, 0, 0, 9, 10,
+        0, 0, 0, 0, 9, 10, 0, -27, 0, 0,
         // State 19
-        0, 0, 0, 0, 0, -5, 0, 0, -5, -5,
+        0, 0, 0, 0, -5, -5, 0, -5, 0, 0,
         // State 20
-        0, 0, 0, 0, 0, 30, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 30, 0, 0,
         // State 21
-        0, 0, 0, 0, 0, 0, 0, 0, -26, -26,
+        0, 0, 0, 0, -26, -26, 0, 0, 0, 0,
         // State 22
-        0, 0, 0, 0, 0, -14, 0, 0, -14, -14,
+        0, 0, 0, 0, -14, -14, 0, -14, 0, 0,
         // State 23
-        0, 0, 0, -20, 0, -20, 0, 0, -20, -20,
+        0, 0, 0, -20, -20, -20, 0, -20, 0, 0,
         // State 24
-        0, 0, 0, -3, 0, -3, 0, 0, -3, -3,
+        0, 0, 0, -3, -3, -3, 0, -3, 0, 0,
         // State 25
-        0, 0, 0, -18, 0, -18, 0, 0, -18, -18,
+        0, 0, 0, -18, -18, -18, 0, -18, 0, 0,
         // State 26
-        0, 0, 0, -19, 0, -19, 0, 0, -19, -19,
+        0, 0, 0, -19, -19, -19, 0, -19, 0, 0,
         // State 27
-        0, 0, 0, 0, 0, 0, 0, 0, -9, -9,
+        0, 0, 0, 0, -9, -9, 0, 0, 0, 0,
         // State 28
-        0, 0, 0, 0, 0, 0, 0, 0, -10, -10,
+        0, 0, 0, 0, -10, -10, 0, 0, 0, 0,
         // State 29
-        0, 0, 0, 35, 0, -17, 0, 0, -17, -17,
+        0, 0, 0, 35, -17, -17, 0, -17, 0, 0,
         // State 30
-        0, 0, 0, -21, 0, -21, 0, 0, -21, -21,
+        0, 0, 0, -21, -21, -21, 0, -21, 0, 0,
         // State 31
-        0, 0, 0, -22, 0, -22, 0, 0, -22, -22,
+        0, 0, 0, -22, -22, -22, 0, -22, 0, 0,
         // State 32
-        0, 0, 0, 0, 0, -6, 0, 0, -6, -6,
+        0, 0, 0, 0, -6, -6, 0, -6, 0, 0,
         // State 33
-        0, 0, 0, 0, 0, -7, 0, 0, -7, -7,
+        0, 0, 0, 0, -7, -7, 0, -7, 0, 0,
         // State 34
-        0, 0, 0, 0, 0, -16, 0, 0, -16, -16,
+        0, 0, 0, 0, -16, -16, 0, -16, 0, 0,
     ];
     fn __action(state: i8, integer: usize) -> i8 {
         __ACTION[(state as usize) * 10 + integer]
@@ -208,16 +211,16 @@ mod __parse__Unit {
     }
     #[allow(clippy::needless_raw_string_hashes)]
     const __TERMINAL: &[&str] = &[
-        r###"ZERO"###,
         r###"SYMBOL"###,
         r###"POSITIVE"###,
+        r###"ZERO"###,
         r###"ANNOTATION"###,
+        r###"".""###,
+        r###""/""###,
         r###""(""###,
         r###"")""###,
         r###""+""###,
         r###""-""###,
-        r###"".""###,
-        r###""/""###,
     ];
     fn __expected_tokens(__state: i8) -> alloc::vec::Vec<alloc::string::String> {
         __TERMINAL.iter().enumerate().filter_map(|(index, terminal)| {
@@ -253,7 +256,6 @@ mod __parse__Unit {
     where S: Semantics, S: '__2
     {
         semantics: &'__2 S,
-        input: &'input str,
         __phantom: core::marker::PhantomData<(&'input (), S)>,
     }
     impl<'input, '__2, S> __state_machine::ParserDefinition for __StateMachine<'input, '__2, S>
@@ -339,7 +341,6 @@ mod __parse__Unit {
         ) -> Option<__state_machine::ParseResult<Self>> {
             __reduce(
                 self.semantics,
-                self.input,
                 action,
                 start_location,
                 states,
@@ -364,16 +365,16 @@ mod __parse__Unit {
     {
         #[warn(unused_variables)]
         match __token {
-            Token(0, _) if true => Some(0),
-            Token(1, _) if true => Some(1),
-            Token(2, _) if true => Some(2),
-            Token(4, _) if true => Some(3),
-            Token(5, _) if true => Some(4),
-            Token(6, _) if true => Some(5),
-            Token(7, _) if true => Some(6),
-            Token(8, _) if true => Some(7),
-            Token(9, _) if true => Some(8),
-            Token(10, _) if true => Some(9),
+            Token(tokens::TERMINAL_0, _) if true => Some(0),
+            Token(tokens::TERMINAL_1, _) if true => Some(1),
+            Token(tokens::TERMINAL_2, _) if true => Some(2),
+            Token(tokens::TERMINAL_3, _) if true => Some(3),
+            Token(tokens::TERMINAL_4, _) if true => Some(4),
+            Token(tokens::TERMINAL_5, _) if true => Some(5),
+            Token(tokens::TERMINAL_6, _) if true => Some(6),
+            Token(tokens::TERMINAL_7, _) if true => Some(7),
+            Token(tokens::TERMINAL_8, _) if true => Some(8),
+            Token(tokens::TERMINAL_9, _) if true => Some(9),
             _ => None,
         }
     }
@@ -389,10 +390,11 @@ mod __parse__Unit {
         S: Semantics,
     {
         #[allow(clippy::manual_range_patterns)]match __token_index {
-            0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 => match __token {
-                Token(0, __tok0) | Token(1, __tok0) | Token(2, __tok0) | Token(4, __tok0) | Token(5, __tok0) | Token(6, __tok0) | Token(7, __tok0) | Token(8, __tok0) | Token(9, __tok0) | Token(10, __tok0) if true => __Symbol::Variant0(__tok0),
+            0 | 1 | 2 | 3 => match __token {
+                Token(tokens::TERMINAL_0, __tok0) | Token(tokens::TERMINAL_1, __tok0) | Token(tokens::TERMINAL_2, __tok0) | Token(tokens::TERMINAL_3, __tok0) if true => __Symbol::Variant0(__tok0),
                 _ => unreachable!(),
             },
+            4 | 5 | 6 | 7 | 8 | 9 => __Symbol::Variant1(__token),
             _ => unreachable!(),
         }
     }
@@ -582,16 +584,13 @@ mod __parse__Unit {
         }
     }
     pub struct UnitParser {
-        builder: __lalrpop_util::lexer::MatcherBuilder,
         _priv: (),
     }
 
     impl Default for UnitParser { fn default() -> Self { Self::new() } }
     impl UnitParser {
         pub fn new() -> UnitParser {
-            let __builder = super::__intern_token::new_builder();
             UnitParser {
-                builder: __builder,
                 _priv: (),
             }
         }
@@ -600,19 +599,21 @@ mod __parse__Unit {
         pub fn parse<
             'input,
             S,
+            __TOKEN: __ToTriple<'input, S, >,
+            __TOKENS: IntoIterator<Item=__TOKEN>,
         >(
             &self,
             semantics: &S,
-            input: &'input str,
+            __tokens0: __TOKENS,
         ) -> Result<S::Value, __lalrpop_util::ParseError<usize, Token<'input>, S::Error>>
         where
             S: Semantics,
         {
-            let mut __tokens = self.builder.matcher(input);
+            let __tokens = __tokens0.into_iter();
+            let mut __tokens = __tokens.map(|t| __ToTriple::to_triple(t));
             __state_machine::Parser::drive(
                 __StateMachine {
                     semantics,
-                    input,
                     __phantom: core::marker::PhantomData::<(&(), S)>,
                 },
                 __tokens,
@@ -662,7 +663,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __action: i8,
         __lookahead_start: Option<&usize>,
         __states: &mut alloc::vec::Vec<i8>,
@@ -674,23 +674,23 @@ mod __parse__Unit {
     {
         let (__pop_states, __nonterminal) = match __action {
             0 => {
-                __reduce0(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce0(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             1 => {
-                __reduce1(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce1(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             2 => {
                 // Annotatable = SYMBOL, Exponent => ActionFn(31);
                 assert!(__symbols.len() >= 2);
-                let __sym1 = __pop_Variant3(__symbols);
+                let __sym1 = __pop_Variant4(__symbols);
                 let __sym0 = __pop_Variant0(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym1.2.clone();
-                let __nt = match super::__action31::<S>(semantics, input, __sym0, __sym1) {
+                let __nt = match super::__action31::<S>(semantics, __sym0, __sym1) {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+                __symbols.push((__start, __Symbol::Variant3(__nt), __end));
                 (2, 1)
             }
             3 => {
@@ -698,87 +698,87 @@ mod __parse__Unit {
                 let __sym0 = __pop_Variant0(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym0.2.clone();
-                let __nt = match super::__action32::<S>(semantics, input, __sym0) {
+                let __nt = match super::__action32::<S>(semantics, __sym0) {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+                __symbols.push((__start, __Symbol::Variant3(__nt), __end));
                 (1, 1)
             }
             4 => {
-                __reduce4(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce4(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             5 => {
                 // Chain<Component> = Chain<Component>, ".", Component => ActionFn(20);
                 assert!(__symbols.len() >= 3);
-                let __sym2 = __pop_Variant2(__symbols);
-                let __sym1 = __pop_Variant0(__symbols);
-                let __sym0 = __pop_Variant2(__symbols);
+                let __sym2 = __pop_Variant3(__symbols);
+                let __sym1 = __pop_Variant1(__symbols);
+                let __sym0 = __pop_Variant3(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym2.2.clone();
-                let __nt = match super::__action20::<S>(semantics, input, __sym0, __sym1, __sym2) {
+                let __nt = match super::__action20::<S>(semantics, __sym0, __sym1, __sym2) {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+                __symbols.push((__start, __Symbol::Variant3(__nt), __end));
                 (3, 2)
             }
             6 => {
                 // Chain<Component> = Chain<Component>, "/", Component => ActionFn(21);
                 assert!(__symbols.len() >= 3);
-                let __sym2 = __pop_Variant2(__symbols);
-                let __sym1 = __pop_Variant0(__symbols);
-                let __sym0 = __pop_Variant2(__symbols);
+                let __sym2 = __pop_Variant3(__symbols);
+                let __sym1 = __pop_Variant1(__symbols);
+                let __sym0 = __pop_Variant3(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym2.2.clone();
-                let __nt = match super::__action21::<S>(semantics, input, __sym0, __sym1, __sym2) {
+                let __nt = match super::__action21::<S>(semantics, __sym0, __sym1, __sym2) {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+                __symbols.push((__start, __Symbol::Variant3(__nt), __end));
                 (3, 2)
             }
             7 => {
-                __reduce7(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce7(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             8 => {
                 // Chain<Leading> = Chain<Leading>, ".", Component => ActionFn(23);
                 assert!(__symbols.len() >= 3);
-                let __sym2 = __pop_Variant2(__symbols);
-                let __sym1 = __pop_Variant0(__symbols);
-                let __sym0 = __pop_Variant2(__symbols);
+                let __sym2 = __pop_Variant3(__symbols);
+                let __sym1 = __pop_Variant1(__symbols);
+                let __sym0 = __pop_Variant3(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym2.2.clone();
-                let __nt = match super::__action23::<S>(semantics, input, __sym0, __sym1, __sym2) {
+                let __nt = match super::__action23::<S>(semantics, __sym0, __sym1, __sym2) {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+                __symbols.push((__start, __Symbol::Variant3(__nt), __end));
                 (3, 3)
             }
             9 => {
                 // Chain<Leading> = Chain<Leading>, "/", Component => ActionFn(24);
                 assert!(__symbols.len() >= 3);
-                let __sym2 = __pop_Variant2(__symbols);
-                let __sym1 = __pop_Variant0(__symbols);
-                let __sym0 = __pop_Variant2(__symbols);
+                let __sym2 = __pop_Variant3(__symbols);
+                let __sym1 = __pop_Variant1(__symbols);
+                let __sym0 = __pop_Variant3(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym2.2.clone();
-                let __nt = match super::__action24::<S>(semantics, input, __sym0, __sym1, __sym2) {
+                let __nt = match super::__action24::<S>(semantics, __sym0, __sym1, __sym2) {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+                __symbols.push((__start, __Symbol::Variant3(__nt), __end));
                 (3, 3)
             }
             10 => {
-                __reduce10(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce10(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             11 => {
-                __reduce11(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce11(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             12 => {
-                __reduce12(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce12(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             13 => {
                 // Component = POSITIVE, ANNOTATION => ActionFn(27);
@@ -787,11 +787,11 @@ mod __parse__Unit {
                 let __sym0 = __pop_Variant0(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym1.2.clone();
-                let __nt = match super::__action27::<S>(semantics, input, __sym0, __sym1) {
+                let __nt = match super::__action27::<S>(semantics, __sym0, __sym1) {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+                __symbols.push((__start, __Symbol::Variant3(__nt), __end));
                 (2, 4)
             }
             14 => {
@@ -799,94 +799,94 @@ mod __parse__Unit {
                 let __sym0 = __pop_Variant0(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym0.2.clone();
-                let __nt = match super::__action28::<S>(semantics, input, __sym0) {
+                let __nt = match super::__action28::<S>(semantics, __sym0) {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+                __symbols.push((__start, __Symbol::Variant3(__nt), __end));
                 (1, 4)
             }
             15 => {
                 // Component = "(", Term, ")", ANNOTATION => ActionFn(29);
                 assert!(__symbols.len() >= 4);
                 let __sym3 = __pop_Variant0(__symbols);
-                let __sym2 = __pop_Variant0(__symbols);
-                let __sym1 = __pop_Variant2(__symbols);
-                let __sym0 = __pop_Variant0(__symbols);
+                let __sym2 = __pop_Variant1(__symbols);
+                let __sym1 = __pop_Variant3(__symbols);
+                let __sym0 = __pop_Variant1(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym3.2.clone();
-                let __nt = match super::__action29::<S>(semantics, input, __sym0, __sym1, __sym2, __sym3) {
+                let __nt = match super::__action29::<S>(semantics, __sym0, __sym1, __sym2, __sym3) {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+                __symbols.push((__start, __Symbol::Variant3(__nt), __end));
                 (4, 4)
             }
             16 => {
                 // Component = "(", Term, ")" => ActionFn(30);
                 assert!(__symbols.len() >= 3);
-                let __sym2 = __pop_Variant0(__symbols);
-                let __sym1 = __pop_Variant2(__symbols);
-                let __sym0 = __pop_Variant0(__symbols);
+                let __sym2 = __pop_Variant1(__symbols);
+                let __sym1 = __pop_Variant3(__symbols);
+                let __sym0 = __pop_Variant1(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym2.2.clone();
-                let __nt = match super::__action30::<S>(semantics, input, __sym0, __sym1, __sym2) {
+                let __nt = match super::__action30::<S>(semantics, __sym0, __sym1, __sym2) {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+                __symbols.push((__start, __Symbol::Variant3(__nt), __end));
                 (3, 4)
             }
             17 => {
-                __reduce17(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce17(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             18 => {
-                __reduce18(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce18(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             19 => {
-                __reduce19(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce19(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             20 => {
-                __reduce20(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce20(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             21 => {
-                __reduce21(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce21(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             22 => {
-                __reduce22(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce22(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             23 => {
-                __reduce23(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce23(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             24 => {
-                __reduce24(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce24(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             25 => {
                 // Leading = "/", Component => ActionFn(4);
                 assert!(__symbols.len() >= 2);
-                let __sym1 = __pop_Variant2(__symbols);
-                let __sym0 = __pop_Variant0(__symbols);
+                let __sym1 = __pop_Variant3(__symbols);
+                let __sym0 = __pop_Variant1(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym1.2.clone();
-                let __nt = match super::__action4::<S>(semantics, input, __sym0, __sym1) {
+                let __nt = match super::__action4::<S>(semantics, __sym0, __sym1) {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+                __symbols.push((__start, __Symbol::Variant3(__nt), __end));
                 (2, 8)
             }
             26 => {
-                __reduce26(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce26(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             27 => {
-                __reduce27(semantics, input, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
+                __reduce27(semantics, __lookahead_start, __symbols, core::marker::PhantomData::<(&(), S)>)
             }
             28 => {
                 // __Unit = Unit => ActionFn(0);
-                let __sym0 = __pop_Variant2(__symbols);
+                let __sym0 = __pop_Variant3(__symbols);
                 let __start = __sym0.0.clone();
                 let __end = __sym0.2.clone();
-                let __nt = super::__action0::<S>(semantics, input, __sym0);
+                let __nt = super::__action0::<S>(semantics, __sym0);
                 return Some(Ok(__nt));
             }
             _ => panic!("invalid action code {__action}")
@@ -902,7 +902,7 @@ mod __parse__Unit {
     fn __symbol_type_mismatch() -> ! {
         panic!("symbol type mismatch")
     }
-    fn __pop_Variant3<
+    fn __pop_Variant4<
       'input,
       S,
     >(
@@ -911,11 +911,11 @@ mod __parse__Unit {
      where S: Semantics
      {
         match __symbols.pop() {
-            Some((__l, __Symbol::Variant3(__v), __r)) => (__l, __v, __r),
+            Some((__l, __Symbol::Variant4(__v), __r)) => (__l, __v, __r),
             _ => __symbol_type_mismatch()
         }
     }
-    fn __pop_Variant4<
+    fn __pop_Variant5<
       'input,
       S,
     >(
@@ -924,20 +924,7 @@ mod __parse__Unit {
      where S: Semantics
      {
         match __symbols.pop() {
-            Some((__l, __Symbol::Variant4(__v), __r)) => (__l, __v, __r),
-            _ => __symbol_type_mismatch()
-        }
-    }
-    fn __pop_Variant1<
-      'input,
-      S,
-    >(
-        __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>
-    ) -> (usize, Option<&'input str>, usize)
-     where S: Semantics
-     {
-        match __symbols.pop() {
-            Some((__l, __Symbol::Variant1(__v), __r)) => (__l, __v, __r),
+            Some((__l, __Symbol::Variant5(__v), __r)) => (__l, __v, __r),
             _ => __symbol_type_mismatch()
         }
     }
@@ -946,11 +933,37 @@ mod __parse__Unit {
       S,
     >(
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>
-    ) -> (usize, S::Value, usize)
+    ) -> (usize, Option<&'input str>, usize)
      where S: Semantics
      {
         match __symbols.pop() {
             Some((__l, __Symbol::Variant2(__v), __r)) => (__l, __v, __r),
+            _ => __symbol_type_mismatch()
+        }
+    }
+    fn __pop_Variant1<
+      'input,
+      S,
+    >(
+        __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>
+    ) -> (usize, Token<'input>, usize)
+     where S: Semantics
+     {
+        match __symbols.pop() {
+            Some((__l, __Symbol::Variant1(__v), __r)) => (__l, __v, __r),
+            _ => __symbol_type_mismatch()
+        }
+    }
+    fn __pop_Variant3<
+      'input,
+      S,
+    >(
+        __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>
+    ) -> (usize, S::Value, usize)
+     where S: Semantics
+     {
+        match __symbols.pop() {
+            Some((__l, __Symbol::Variant3(__v), __r)) => (__l, __v, __r),
             _ => __symbol_type_mismatch()
         }
     }
@@ -972,7 +985,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -984,8 +996,8 @@ mod __parse__Unit {
         let __sym0 = __pop_Variant0(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action17::<S>(semantics, input, __sym0);
-        __symbols.push((__start, __Symbol::Variant1(__nt), __end));
+        let __nt = super::__action17::<S>(semantics, __sym0);
+        __symbols.push((__start, __Symbol::Variant2(__nt), __end));
         (1, 0)
     }
     fn __reduce1<
@@ -993,7 +1005,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1004,8 +1015,8 @@ mod __parse__Unit {
         // ANNOTATION? =  => ActionFn(18);
         let __start = __lookahead_start.cloned().or_else(|| __symbols.last().map(|s| s.2.clone())).unwrap_or_default();
         let __end = __start.clone();
-        let __nt = super::__action18::<S>(semantics, input, &__start, &__end);
-        __symbols.push((__start, __Symbol::Variant1(__nt), __end));
+        let __nt = super::__action18::<S>(semantics, &__start, &__end);
+        __symbols.push((__start, __Symbol::Variant2(__nt), __end));
         (0, 0)
     }
     fn __reduce4<
@@ -1013,7 +1024,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1022,11 +1032,11 @@ mod __parse__Unit {
         S: Semantics,
     {
         // Chain<Component> = Component => ActionFn(19);
-        let __sym0 = __pop_Variant2(__symbols);
+        let __sym0 = __pop_Variant3(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action19::<S>(semantics, input, __sym0);
-        __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+        let __nt = super::__action19::<S>(semantics, __sym0);
+        __symbols.push((__start, __Symbol::Variant3(__nt), __end));
         (1, 2)
     }
     fn __reduce7<
@@ -1034,7 +1044,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1043,11 +1052,11 @@ mod __parse__Unit {
         S: Semantics,
     {
         // Chain<Leading> = Leading => ActionFn(22);
-        let __sym0 = __pop_Variant2(__symbols);
+        let __sym0 = __pop_Variant3(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action22::<S>(semantics, input, __sym0);
-        __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+        let __nt = super::__action22::<S>(semantics, __sym0);
+        __symbols.push((__start, __Symbol::Variant3(__nt), __end));
         (1, 3)
     }
     fn __reduce10<
@@ -1055,7 +1064,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1066,11 +1074,11 @@ mod __parse__Unit {
         // Component = Annotatable, ANNOTATION => ActionFn(25);
         assert!(__symbols.len() >= 2);
         let __sym1 = __pop_Variant0(__symbols);
-        let __sym0 = __pop_Variant2(__symbols);
+        let __sym0 = __pop_Variant3(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym1.2.clone();
-        let __nt = super::__action25::<S>(semantics, input, __sym0, __sym1);
-        __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+        let __nt = super::__action25::<S>(semantics, __sym0, __sym1);
+        __symbols.push((__start, __Symbol::Variant3(__nt), __end));
         (2, 4)
     }
     fn __reduce11<
@@ -1078,7 +1086,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1087,11 +1094,11 @@ mod __parse__Unit {
         S: Semantics,
     {
         // Component = Annotatable => ActionFn(26);
-        let __sym0 = __pop_Variant2(__symbols);
+        let __sym0 = __pop_Variant3(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action26::<S>(semantics, input, __sym0);
-        __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+        let __nt = super::__action26::<S>(semantics, __sym0);
+        __symbols.push((__start, __Symbol::Variant3(__nt), __end));
         (1, 4)
     }
     fn __reduce12<
@@ -1099,7 +1106,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1111,8 +1117,8 @@ mod __parse__Unit {
         let __sym0 = __pop_Variant0(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action6::<S>(semantics, input, __sym0);
-        __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+        let __nt = super::__action6::<S>(semantics, __sym0);
+        __symbols.push((__start, __Symbol::Variant3(__nt), __end));
         (1, 4)
     }
     fn __reduce17<
@@ -1120,7 +1126,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1132,7 +1137,7 @@ mod __parse__Unit {
         let __sym0 = __pop_Variant0(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action13::<S>(semantics, input, __sym0);
+        let __nt = super::__action13::<S>(semantics, __sym0);
         __symbols.push((__start, __Symbol::Variant0(__nt), __end));
         (1, 5)
     }
@@ -1141,7 +1146,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1153,7 +1157,7 @@ mod __parse__Unit {
         let __sym0 = __pop_Variant0(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action14::<S>(semantics, input, __sym0);
+        let __nt = super::__action14::<S>(semantics, __sym0);
         __symbols.push((__start, __Symbol::Variant0(__nt), __end));
         (1, 5)
     }
@@ -1162,7 +1166,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1174,8 +1177,8 @@ mod __parse__Unit {
         let __sym0 = __pop_Variant0(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action10::<S>(semantics, input, __sym0);
-        __symbols.push((__start, __Symbol::Variant3(__nt), __end));
+        let __nt = super::__action10::<S>(semantics, __sym0);
+        __symbols.push((__start, __Symbol::Variant4(__nt), __end));
         (1, 6)
     }
     fn __reduce20<
@@ -1183,7 +1186,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1194,11 +1196,11 @@ mod __parse__Unit {
         // Exponent = "+", Digits => ActionFn(11);
         assert!(__symbols.len() >= 2);
         let __sym1 = __pop_Variant0(__symbols);
-        let __sym0 = __pop_Variant0(__symbols);
+        let __sym0 = __pop_Variant1(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym1.2.clone();
-        let __nt = super::__action11::<S>(semantics, input, __sym0, __sym1);
-        __symbols.push((__start, __Symbol::Variant3(__nt), __end));
+        let __nt = super::__action11::<S>(semantics, __sym0, __sym1);
+        __symbols.push((__start, __Symbol::Variant4(__nt), __end));
         (2, 6)
     }
     fn __reduce21<
@@ -1206,7 +1208,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1217,11 +1218,11 @@ mod __parse__Unit {
         // Exponent = "-", Digits => ActionFn(12);
         assert!(__symbols.len() >= 2);
         let __sym1 = __pop_Variant0(__symbols);
-        let __sym0 = __pop_Variant0(__symbols);
+        let __sym0 = __pop_Variant1(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym1.2.clone();
-        let __nt = super::__action12::<S>(semantics, input, __sym0, __sym1);
-        __symbols.push((__start, __Symbol::Variant3(__nt), __end));
+        let __nt = super::__action12::<S>(semantics, __sym0, __sym1);
+        __symbols.push((__start, __Symbol::Variant4(__nt), __end));
         (2, 6)
     }
     fn __reduce22<
@@ -1229,7 +1230,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1238,11 +1238,11 @@ mod __parse__Unit {
         S: Semantics,
     {
         // Exponent? = Exponent => ActionFn(15);
-        let __sym0 = __pop_Variant3(__symbols);
+        let __sym0 = __pop_Variant4(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action15::<S>(semantics, input, __sym0);
-        __symbols.push((__start, __Symbol::Variant4(__nt), __end));
+        let __nt = super::__action15::<S>(semantics, __sym0);
+        __symbols.push((__start, __Symbol::Variant5(__nt), __end));
         (1, 7)
     }
     fn __reduce23<
@@ -1250,7 +1250,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1261,8 +1260,8 @@ mod __parse__Unit {
         // Exponent? =  => ActionFn(16);
         let __start = __lookahead_start.cloned().or_else(|| __symbols.last().map(|s| s.2.clone())).unwrap_or_default();
         let __end = __start.clone();
-        let __nt = super::__action16::<S>(semantics, input, &__start, &__end);
-        __symbols.push((__start, __Symbol::Variant4(__nt), __end));
+        let __nt = super::__action16::<S>(semantics, &__start, &__end);
+        __symbols.push((__start, __Symbol::Variant5(__nt), __end));
         (0, 7)
     }
     fn __reduce24<
@@ -1270,7 +1269,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1279,11 +1277,11 @@ mod __parse__Unit {
         S: Semantics,
     {
         // Leading = Component => ActionFn(3);
-        let __sym0 = __pop_Variant2(__symbols);
+        let __sym0 = __pop_Variant3(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action3::<S>(semantics, input, __sym0);
-        __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+        let __nt = super::__action3::<S>(semantics, __sym0);
+        __symbols.push((__start, __Symbol::Variant3(__nt), __end));
         (1, 8)
     }
     fn __reduce26<
@@ -1291,7 +1289,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1300,11 +1297,11 @@ mod __parse__Unit {
         S: Semantics,
     {
         // Term = Chain<Component> => ActionFn(2);
-        let __sym0 = __pop_Variant2(__symbols);
+        let __sym0 = __pop_Variant3(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action2::<S>(semantics, input, __sym0);
-        __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+        let __nt = super::__action2::<S>(semantics, __sym0);
+        __symbols.push((__start, __Symbol::Variant3(__nt), __end));
         (1, 9)
     }
     fn __reduce27<
@@ -1312,7 +1309,6 @@ mod __parse__Unit {
         S,
     >(
         semantics: &S,
-        input: &'input str,
         __lookahead_start: Option<&usize>,
         __symbols: &mut alloc::vec::Vec<(usize,__Symbol<'input, S>,usize)>,
         _: core::marker::PhantomData<(&'input (), S)>,
@@ -1321,45 +1317,16 @@ mod __parse__Unit {
         S: Semantics,
     {
         // Unit = Chain<Leading> => ActionFn(1);
-        let __sym0 = __pop_Variant2(__symbols);
+        let __sym0 = __pop_Variant3(__symbols);
         let __start = __sym0.0.clone();
         let __end = __sym0.2.clone();
-        let __nt = super::__action1::<S>(semantics, input, __sym0);
-        __symbols.push((__start, __Symbol::Variant2(__nt), __end));
+        let __nt = super::__action1::<S>(semantics, __sym0);
+        __symbols.push((__start, __Symbol::Variant3(__nt), __end));
         (1, 10)
     }
 }
 #[allow(unused_imports)]
 pub use self::__parse__Unit::UnitParser;
-#[rustfmt::skip]
-mod __intern_token {
-    #![allow(unused_imports)]
-    use lalrpop_util::ParseError;
-    use crate::grammar::{Exponent, Semantics, Sign};
-    #[allow(unused_extern_crates)]
-    extern crate lalrpop_util as __lalrpop_util;
-    #[allow(unused_imports)]
-    use self::__lalrpop_util::state_machine as __state_machine;
-    #[allow(unused_extern_crates)]
-    extern crate alloc;
-    pub fn new_builder() -> __lalrpop_util::lexer::MatcherBuilder {
-        let __strs: &[(&str, bool)] = &[
-            ("(?:0(?-u:[0-9])*)", false),
-            ("(?:(?-u:[0-9])*((?:(?-u:[!\\#-'\\*,:-<>-Z\\\\\\^-z\\|\\~])|(?:\\[(?-u:[!-Z\\\\\\^-\\~])*\\])))((?:(?-u:[!\\#-'\\*,:-<>-Z\\\\\\^-z\\|\\~])|(?:\\[(?-u:[!-Z\\\\\\^-\\~])*\\])))*)", false),
-            ("(?:(?-u:[1-9])(?-u:[0-9])*)", false),
-            ("[a&&b]", true),
-            ("(?:\\{(?-u:[!-z\\|\\~])*\\})", false),
-            ("\\(", false),
-            ("\\)", false),
-            ("\\+", false),
-            ("\\-", false),
-            ("\\.", false),
-            ("/", false),
-        ];
-        __lalrpop_util::lexer::MatcherBuilder::new(__strs.iter().copied()).unwrap()
-    }
-}
-pub(crate) use self::__lalrpop_util::lexer::Token;
 
 #[allow(unused_variables)]
 #[allow(clippy::too_many_arguments, clippy::needless_lifetimes, clippy::just_underscores_and_digits, clippy::extra_unused_type_parameters)]
@@ -1368,7 +1335,6 @@ fn __action0<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, __0, _): (usize, S::Value, usize),
 ) -> S::Value
 where
@@ -1384,7 +1350,6 @@ fn __action1<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, __0, _): (usize, S::Value, usize),
 ) -> S::Value
 where
@@ -1400,7 +1365,6 @@ fn __action2<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, __0, _): (usize, S::Value, usize),
 ) -> S::Value
 where
@@ -1416,7 +1380,6 @@ fn __action3<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, __0, _): (usize, S::Value, usize),
 ) -> S::Value
 where
@@ -1432,8 +1395,7 @@ fn __action4<
     S,
 >(
     semantics: &S,
-    input: &'input str,
-    (_, _, _): (usize, &'input str, usize),
+    (_, _, _): (usize, Token<'input>, usize),
     (_, component, _): (usize, S::Value, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
 where
@@ -1449,7 +1411,6 @@ fn __action5<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, simple, _): (usize, S::Value, usize),
     (_, _, _): (usize, Option<&'input str>, usize),
 ) -> S::Value
@@ -1466,7 +1427,6 @@ fn __action6<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, __0, _): (usize, &'input str, usize),
 ) -> S::Value
 where
@@ -1482,7 +1442,6 @@ fn __action7<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, digits, _): (usize, &'input str, usize),
     (_, _, _): (usize, Option<&'input str>, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
@@ -1499,10 +1458,9 @@ fn __action8<
     S,
 >(
     semantics: &S,
-    input: &'input str,
-    (_, _, _): (usize, &'input str, usize),
+    (_, _, _): (usize, Token<'input>, usize),
     (_, term, _): (usize, S::Value, usize),
-    (_, _, _): (usize, &'input str, usize),
+    (_, _, _): (usize, Token<'input>, usize),
     (_, _, _): (usize, Option<&'input str>, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
 where
@@ -1518,7 +1476,6 @@ fn __action9<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, symbol, _): (usize, &'input str, usize),
     (_, exponent, _): (usize, Option<Exponent<'input>>, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
@@ -1535,7 +1492,6 @@ fn __action10<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, digits, _): (usize, &'input str, usize),
 ) -> Exponent<'input>
 where
@@ -1551,8 +1507,7 @@ fn __action11<
     S,
 >(
     semantics: &S,
-    input: &'input str,
-    (_, _, _): (usize, &'input str, usize),
+    (_, _, _): (usize, Token<'input>, usize),
     (_, digits, _): (usize, &'input str, usize),
 ) -> Exponent<'input>
 where
@@ -1568,8 +1523,7 @@ fn __action12<
     S,
 >(
     semantics: &S,
-    input: &'input str,
-    (_, _, _): (usize, &'input str, usize),
+    (_, _, _): (usize, Token<'input>, usize),
     (_, digits, _): (usize, &'input str, usize),
 ) -> Exponent<'input>
 where
@@ -1585,7 +1539,6 @@ fn __action13<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, __0, _): (usize, &'input str, usize),
 ) -> &'input str
 where
@@ -1601,7 +1554,6 @@ fn __action14<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, __0, _): (usize, &'input str, usize),
 ) -> &'input str
 where
@@ -1617,7 +1569,6 @@ fn __action15<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, __0, _): (usize, Exponent<'input>, usize),
 ) -> Option<Exponent<'input>>
 where
@@ -1633,7 +1584,6 @@ fn __action16<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     __lookbehind: &usize,
     __lookahead: &usize,
 ) -> Option<Exponent<'input>>
@@ -1650,7 +1600,6 @@ fn __action17<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, __0, _): (usize, &'input str, usize),
 ) -> Option<&'input str>
 where
@@ -1666,7 +1615,6 @@ fn __action18<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     __lookbehind: &usize,
     __lookahead: &usize,
 ) -> Option<&'input str>
@@ -1683,7 +1631,6 @@ fn __action19<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, __0, _): (usize, S::Value, usize),
 ) -> S::Value
 where
@@ -1699,9 +1646,8 @@ fn __action20<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, left, _): (usize, S::Value, usize),
-    (_, _, _): (usize, &'input str, usize),
+    (_, _, _): (usize, Token<'input>, usize),
     (_, right, _): (usize, S::Value, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
 where
@@ -1717,9 +1663,8 @@ fn __action21<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, left, _): (usize, S::Value, usize),
-    (_, _, _): (usize, &'input str, usize),
+    (_, _, _): (usize, Token<'input>, usize),
     (_, right, _): (usize, S::Value, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
 where
@@ -1735,7 +1680,6 @@ fn __action22<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, __0, _): (usize, S::Value, usize),
 ) -> S::Value
 where
@@ -1751,9 +1695,8 @@ fn __action23<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, left, _): (usize, S::Value, usize),
-    (_, _, _): (usize, &'input str, usize),
+    (_, _, _): (usize, Token<'input>, usize),
     (_, right, _): (usize, S::Value, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
 where
@@ -1769,9 +1712,8 @@ fn __action24<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     (_, left, _): (usize, S::Value, usize),
-    (_, _, _): (usize, &'input str, usize),
+    (_, _, _): (usize, Token<'input>, usize),
     (_, right, _): (usize, S::Value, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
 where
@@ -1788,7 +1730,6 @@ fn __action25<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     __0: (usize, S::Value, usize),
     __1: (usize, &'input str, usize),
 ) -> S::Value
@@ -1801,7 +1742,6 @@ where
     S,
     >(
         semantics,
-        input,
         __1,
     );
     let __temp0 = (__start0, __temp0, __end0);
@@ -1809,7 +1749,6 @@ where
     S,
     >(
         semantics,
-        input,
         __0,
         __temp0,
     )
@@ -1823,7 +1762,6 @@ fn __action26<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     __0: (usize, S::Value, usize),
 ) -> S::Value
 where
@@ -1835,7 +1773,6 @@ where
     S,
     >(
         semantics,
-        input,
         &__start0,
         &__end0,
     );
@@ -1844,7 +1781,6 @@ where
     S,
     >(
         semantics,
-        input,
         __0,
         __temp0,
     )
@@ -1858,7 +1794,6 @@ fn __action27<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     __0: (usize, &'input str, usize),
     __1: (usize, &'input str, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
@@ -1871,7 +1806,6 @@ where
     S,
     >(
         semantics,
-        input,
         __1,
     );
     let __temp0 = (__start0, __temp0, __end0);
@@ -1879,7 +1813,6 @@ where
     S,
     >(
         semantics,
-        input,
         __0,
         __temp0,
     )
@@ -1893,7 +1826,6 @@ fn __action28<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     __0: (usize, &'input str, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
 where
@@ -1905,7 +1837,6 @@ where
     S,
     >(
         semantics,
-        input,
         &__start0,
         &__end0,
     );
@@ -1914,7 +1845,6 @@ where
     S,
     >(
         semantics,
-        input,
         __0,
         __temp0,
     )
@@ -1928,10 +1858,9 @@ fn __action29<
     S,
 >(
     semantics: &S,
-    input: &'input str,
-    __0: (usize, &'input str, usize),
+    __0: (usize, Token<'input>, usize),
     __1: (usize, S::Value, usize),
-    __2: (usize, &'input str, usize),
+    __2: (usize, Token<'input>, usize),
     __3: (usize, &'input str, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
 where
@@ -1943,7 +1872,6 @@ where
     S,
     >(
         semantics,
-        input,
         __3,
     );
     let __temp0 = (__start0, __temp0, __end0);
@@ -1951,7 +1879,6 @@ where
     S,
     >(
         semantics,
-        input,
         __0,
         __1,
         __2,
@@ -1967,10 +1894,9 @@ fn __action30<
     S,
 >(
     semantics: &S,
-    input: &'input str,
-    __0: (usize, &'input str, usize),
+    __0: (usize, Token<'input>, usize),
     __1: (usize, S::Value, usize),
-    __2: (usize, &'input str, usize),
+    __2: (usize, Token<'input>, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
 where
     S: Semantics,
@@ -1981,7 +1907,6 @@ where
     S,
     >(
         semantics,
-        input,
         &__start0,
         &__end0,
     );
@@ -1990,7 +1915,6 @@ where
     S,
     >(
         semantics,
-        input,
         __0,
         __1,
         __2,
@@ -2006,7 +1930,6 @@ fn __action31<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     __0: (usize, &'input str, usize),
     __1: (usize, Exponent<'input>, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
@@ -2019,7 +1942,6 @@ where
     S,
     >(
         semantics,
-        input,
         __1,
     );
     let __temp0 = (__start0, __temp0, __end0);
@@ -2027,7 +1949,6 @@ where
     S,
     >(
         semantics,
-        input,
         __0,
         __temp0,
     )
@@ -2041,7 +1962,6 @@ fn __action32<
     S,
 >(
     semantics: &S,
-    input: &'input str,
     __0: (usize, &'input str, usize),
 ) -> Result<S::Value,__lalrpop_util::ParseError<usize,Token<'input>,S::Error>>
 where
@@ -2053,7 +1973,6 @@ where
     S,
     >(
         semantics,
-        input,
         &__start0,
         &__end0,
     );
@@ -2062,7 +1981,6 @@ where
     S,
     >(
         semantics,
-        input,
         __0,
         __temp0,
     )

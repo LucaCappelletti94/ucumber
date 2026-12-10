@@ -1,66 +1,140 @@
 //! Positive rational numbers in lowest terms, the factors of units (M3).
 
-use crate::{lookup::Factor, natural::Natural};
+use crate::{
+    lookup::Factor,
+    natural::{FACTOR_LIMBS, Natural, gcd_limb},
+};
 
 /// A positive rational number whose coprime numerator and denominator each lie
 /// below 2^4096.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Ratio {
-    numerator: Natural,
-    denominator: Natural,
+pub(crate) struct Ratio(Terms);
+
+/// The numerator and the denominator, in machine words while both fit one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Terms {
+    /// Both terms lie below 2^64.
+    Small { numerator: u64, denominator: u64 },
+    /// A term reaches 2^64.
+    Large { numerator: Natural, denominator: Natural },
 }
 
 impl Ratio {
     /// One.
-    pub(crate) fn one() -> Self {
-        Self { numerator: Natural::from_u64(1), denominator: Natural::from_u64(1) }
+    pub(crate) const fn one() -> Self {
+        Self(Terms::Small { numerator: 1, denominator: 1 })
+    }
+
+    /// The ratio of coprime nonzero terms.
+    fn new(numerator: Natural, denominator: Natural) -> Self {
+        match (numerator.limbs(), denominator.limbs()) {
+            (&[numerator], &[denominator]) => Self(Terms::Small { numerator, denominator }),
+            _ => Self(Terms::Large { numerator, denominator }),
+        }
+    }
+
+    /// The ratio of coprime nonzero terms below 2^128.
+    fn from_wide(numerator: u128, denominator: u128) -> Self {
+        match (u64::try_from(numerator), u64::try_from(denominator)) {
+            (Ok(numerator), Ok(denominator)) => Self(Terms::Small { numerator, denominator }),
+            _ => Self::new(wide(numerator), wide(denominator)),
+        }
     }
 
     /// The factor of the table, which the generator writes in lowest terms.
     pub(crate) fn from_factor(factor: &Factor) -> Option<Self> {
+        if let (&[numerator], &[denominator]) = (factor.numerator, factor.denominator) {
+            return (numerator != 0 && denominator != 0)
+                .then_some(Self(Terms::Small { numerator, denominator }));
+        }
         let numerator = Natural::from_limbs(factor.numerator)?;
         let denominator = Natural::from_limbs(factor.denominator)?;
-        (!numerator.is_zero() && !denominator.is_zero()).then_some(Self { numerator, denominator })
+        (!numerator.is_zero() && !denominator.is_zero()).then(|| Self::new(numerator, denominator))
     }
 
     /// A positive integer.
     pub(crate) fn from_integer(integer: Natural) -> Option<Self> {
-        (!integer.is_zero()).then(|| Self { numerator: integer, denominator: Natural::from_u64(1) })
+        (!integer.is_zero()).then(|| Self::new(integer, Natural::from_u64(1)))
     }
 
     /// The reciprocal.
     pub(crate) fn reciprocal(self) -> Self {
-        Self { numerator: self.denominator, denominator: self.numerator }
+        Self(match self.0 {
+            Terms::Small { numerator, denominator } => {
+                Terms::Small { numerator: denominator, denominator: numerator }
+            }
+            Terms::Large { numerator, denominator } => {
+                Terms::Large { numerator: denominator, denominator: numerator }
+            }
+        })
     }
 
-    /// The numerator.
-    pub(crate) fn numerator(&self) -> &Natural {
-        &self.numerator
+    /// The numerator, with `WIDER` limbs.
+    pub(crate) fn numerator<const WIDER: usize>(&self) -> Natural<WIDER> {
+        match &self.0 {
+            Terms::Small { numerator, .. } => Natural::from_u64(*numerator),
+            Terms::Large { numerator, .. } => numerator.widen(),
+        }
     }
 
-    /// The denominator.
-    pub(crate) fn denominator(&self) -> &Natural {
-        &self.denominator
+    /// The denominator, with `WIDER` limbs.
+    pub(crate) fn denominator<const WIDER: usize>(&self) -> Natural<WIDER> {
+        match &self.0 {
+            Terms::Small { denominator, .. } => Natural::from_u64(*denominator),
+            Terms::Large { denominator, .. } => denominator.widen(),
+        }
     }
 
     /// The product in lowest terms, unless a term reaches 2^4096.
     pub(crate) fn checked_mul(&self, other: &Self) -> Option<Self> {
-        let left = self.numerator.gcd(&other.denominator);
-        let right = other.numerator.gcd(&self.denominator);
-        let numerator =
-            quotient(&self.numerator, &left).checked_mul(&quotient(&other.numerator, &right))?;
-        let denominator = quotient(&self.denominator, &right)
-            .checked_mul(&quotient(&other.denominator, &left))?;
-        Some(Self { numerator, denominator })
+        if let (
+            Terms::Small { numerator, denominator },
+            Terms::Small { numerator: other_numerator, denominator: other_denominator },
+        ) = (&self.0, &other.0)
+        {
+            let left = gcd_limb(*numerator, *other_denominator);
+            let right = gcd_limb(*other_numerator, *denominator);
+            let product = |first: u64, first_divisor: u64, second: u64, second_divisor: u64| {
+                u128::from(first.checked_div(first_divisor).unwrap_or(first))
+                    .wrapping_mul(u128::from(second.checked_div(second_divisor).unwrap_or(second)))
+            };
+            return Some(Self::from_wide(
+                product(*numerator, left, *other_numerator, right),
+                product(*denominator, right, *other_denominator, left),
+            ));
+        }
+        let (numerator, denominator): (Natural, Natural) = (self.numerator(), self.denominator());
+        let (other_numerator, other_denominator): (Natural, Natural) =
+            (other.numerator(), other.denominator());
+        let left = numerator.gcd(&other_denominator);
+        let right = other_numerator.gcd(&denominator);
+        let product_numerator =
+            quotient(&numerator, &left).checked_mul(&quotient(&other_numerator, &right))?;
+        let product_denominator =
+            quotient(&denominator, &right).checked_mul(&quotient(&other_denominator, &left))?;
+        Some(Self::new(product_numerator, product_denominator))
     }
 
     /// The power, unless a term reaches 2^4096. Powers of coprime numbers stay
     /// coprime.
     pub(crate) fn checked_pow(&self, exponent: i8) -> Option<Self> {
         let magnitude = exponent.unsigned_abs();
-        let power = Self {
-            numerator: self.numerator.checked_pow(magnitude)?,
-            denominator: self.denominator.checked_pow(magnitude)?,
+        let small = match &self.0 {
+            Terms::Small { numerator, denominator } => {
+                numerator
+                    .checked_pow(u32::from(magnitude))
+                    .zip(denominator.checked_pow(u32::from(magnitude)))
+            }
+            Terms::Large { .. } => None,
+        };
+        let power = match small {
+            Some((numerator, denominator)) => Self(Terms::Small { numerator, denominator }),
+            None => {
+                Self::new(
+                    self.numerator::<FACTOR_LIMBS>().checked_pow(magnitude)?,
+                    self.denominator::<FACTOR_LIMBS>().checked_pow(magnitude)?,
+                )
+            }
         };
         Some(if exponent < 0 { power.reciprocal() } else { power })
     }
@@ -68,6 +142,13 @@ impl Ratio {
 
 fn quotient(dividend: &Natural, divisor: &Natural) -> Natural {
     if divisor.is_one() { dividend.clone() } else { dividend.divide_exact(divisor) }
+}
+
+/// The natural number below 2^128.
+fn wide(value: u128) -> Natural {
+    let (high, low) = (value >> u64::BITS, value & u128::from(u64::MAX));
+    let limbs = [low, high].map(|limb| u64::try_from(limb).unwrap_or_default());
+    Natural::from_limbs(&limbs).unwrap_or(Natural::ZERO)
 }
 
 #[cfg(test)]
@@ -89,11 +170,11 @@ mod tests {
 
     fn ratio(numerator: u64, denominator: u64) -> Ratio {
         let big = Big::new(BigUint::from(numerator), BigUint::from(denominator));
-        Ratio { numerator: natural(big.numer()), denominator: natural(big.denom()) }
+        Ratio::new(natural(big.numer()), natural(big.denom()))
     }
 
     fn to_big(ratio: &Ratio) -> Big<BigUint> {
-        Big::new_raw(big(&ratio.numerator), big(&ratio.denominator))
+        Big::new_raw(big(&ratio.numerator()), big(&ratio.denominator()))
     }
 
     #[test]
@@ -113,6 +194,7 @@ mod tests {
                 assert_eq!(to_big(&product), to_big(left) * to_big(right));
                 let quotient = left.checked_mul(&right.clone().reciprocal()).unwrap();
                 assert_eq!(to_big(&quotient), to_big(left) / to_big(right));
+                assert_eq!(product.checked_mul(&right.clone().reciprocal()).as_ref(), Some(left));
             }
         }
         assert_eq!(ratio(2, 3).checked_mul(&ratio(3, 2)), Some(Ratio::one()));
@@ -132,17 +214,11 @@ mod tests {
 
     #[test]
     fn a_term_reaching_two_to_the_4096_is_refused() {
-        let wide = Ratio {
-            numerator: natural(&(BigUint::one() << 300)),
-            denominator: Natural::from_u64(3),
-        };
+        let wide = Ratio::new(natural(&(BigUint::one() << 300)), Natural::from_u64(3));
         assert!(wide.checked_pow(13).is_some());
         assert!(wide.checked_pow(14).is_none());
         assert!(wide.checked_pow(-14).is_none());
-        let half = Ratio {
-            numerator: natural(&(BigUint::one() << 2048)),
-            denominator: Natural::from_u64(1),
-        };
+        let half = Ratio::new(natural(&(BigUint::one() << 2048)), Natural::from_u64(1));
         assert!(half.checked_mul(&half).is_none());
         assert_eq!(half.checked_mul(&half.clone().reciprocal()), Some(Ratio::one()));
     }

@@ -1,7 +1,7 @@
 //! Converting any value between any two units returns a finite value or the
-//! error its inputs call for. A unit converts a value to itself unchanged,
-//! and conversions between ratio scales keep the sign and the order of
-//! values.
+//! error its inputs call for. A unit converts a value of its domain to itself
+//! unchanged, and conversions between ratio scales keep the sign and the order
+//! of values.
 
 #![no_main]
 
@@ -66,7 +66,16 @@ fuzz_target!(|input: (u8, u8, f64, f64, &str, &str)| {
         Err(ConversionError::Range) => assert!(from.is_commensurable(&to) && value.is_finite()),
     }
     if value.is_finite() {
-        assert_eq!(from.convert(value, &from), Ok(value));
+        match from.convert(value, &from) {
+            Ok(same) => assert_eq!(same, value),
+            Err(ConversionError::Domain) => {
+                assert!(matches!(
+                    converted,
+                    Err(ConversionError::Domain | ConversionError::Incommensurable)
+                ))
+            }
+            Err(error) => panic!("{error:?}"),
+        }
     }
     let Ok(converted) = converted else { return };
     if !from.is_ratio_scale() || !to.is_ratio_scale() {

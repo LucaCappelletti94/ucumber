@@ -1,6 +1,8 @@
-//! Writes the two generated files of `ucumber` from their sources.
+//! Writes the generated files of `ucumber` from their sources.
 //!
-//! `parser` writes `src/ucum.rs` from `grammar/ucum.lalrpop` with LALRPOP.
+//! `parser` writes the lexer `src/tokens.rs` from the `match` block of
+//! `grammar/ucum.lalrpop`, and `src/ucum.rs` from the rest of the grammar with
+//! LALRPOP.
 //! `table` checks the four properties of `ucum/ucum-essence.xml`, evaluates
 //! its definitions with the committed parser and writes `src/table.rs` and
 //! the fuzzing dictionary `fuzz/ucum.dict`.
@@ -12,6 +14,7 @@ use anyhow::{Context, bail};
 mod essence;
 #[path = "../../src/grammar.rs"]
 mod grammar;
+mod lexer;
 mod properties;
 mod render;
 mod resolve;
@@ -21,18 +24,30 @@ fn main() -> anyhow::Result<()> {
         .parent()
         .context("the generator lies inside the workspace")?;
     match std::env::args().nth(1).as_deref() {
-        Some("parser") => {
-            lalrpop::Configuration::new()
-                .set_in_dir(root.join("grammar"))
-                .set_out_dir(root.join("src"))
-                .force_build(true)
-                .process()
-                .map_err(|error| anyhow::anyhow!("{error}"))
-                .context("generating the parser")
-        }
+        Some("parser") => parser(root),
         Some("table") => table(root),
         _ => bail!("usage: ucumber-generator parser|table"),
     }
+}
+
+fn parser(root: &Path) -> anyhow::Result<()> {
+    let grammar = fs::read_to_string(root.join("grammar/ucum.lalrpop"))
+        .context("reading grammar/ucum.lalrpop")?;
+    let split = lexer::split(&grammar)?;
+    fs::write(root.join("src/tokens.rs"), split.tokens).context("writing src/tokens.rs")?;
+    let directory = std::env::temp_dir().join(format!("ucumber-grammar-{}", std::process::id()));
+    fs::create_dir_all(&directory).context("creating a directory for the split grammar")?;
+    fs::write(directory.join("ucum.lalrpop"), split.grammar)
+        .context("writing the split grammar")?;
+    let generated = lalrpop::Configuration::new()
+        .set_in_dir(&directory)
+        .set_out_dir(root.join("src"))
+        .force_build(true)
+        .process()
+        .map_err(|error| anyhow::anyhow!("{error}"))
+        .context("generating the parser");
+    fs::remove_dir_all(&directory).context("removing the split grammar")?;
+    generated
 }
 
 fn table(root: &Path) -> anyhow::Result<()> {
