@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/LucaCappelletti94/ucumber/actions/workflows/rust.yml/badge.svg)](https://github.com/LucaCappelletti94/ucumber/actions/workflows/rust.yml)
 [![codecov](https://codecov.io/gh/LucaCappelletti94/ucumber/graph/badge.svg)](https://codecov.io/gh/LucaCappelletti94/ucumber)
+[![crates.io](https://img.shields.io/crates/v/ucumber.svg)](https://crates.io/crates/ucumber)
+[![docs.rs](https://docs.rs/ucumber/badge.svg)](https://docs.rs/ucumber)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/LucaCappelletti94/ucumber/blob/main/LICENSE)
 [![MSRV](https://img.shields.io/badge/rustc-1.88-orange.svg)](https://github.com/LucaCappelletti94/ucumber/blob/main/Cargo.toml)
 
