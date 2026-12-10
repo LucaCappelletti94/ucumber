@@ -77,8 +77,7 @@ pub enum Function {
 }
 
 impl Function {
-    /// The function the table names, with `tanTimes100` read as `100tan`
-    /// (M4 of the plan).
+    /// The function the table names, with `tanTimes100` read as `100tan`.
     fn named(name: &str) -> Option<Self> {
         Some(match name {
             "Cel" => Self::Celsius,
@@ -126,6 +125,8 @@ pub enum ResolveError {
     Special { symbol: String, special: String },
     #[error("an exponent of `{symbol}` lies outside -127 to 127")]
     Exponent { symbol: String },
+    #[error("`{symbol}` is arbitrary but defined through no arbitrary unit")]
+    Arbitrary { symbol: String },
     #[error("these definitions refer to each other: {0:?}")]
     Cycle(Vec<String>),
 }
@@ -280,6 +281,9 @@ pub fn resolve(
                 }
                 Err(error) => return Err(blocked(&atom.symbol, unit, error)),
             };
+            if atom.arbitrary && quantity.arbitrary.is_empty() {
+                return Err(ResolveError::Arbitrary { symbol: atom.symbol.clone() });
+            }
             let entry = match &atom.definition {
                 Definition::Special { function, .. } => {
                     Resolved {
@@ -430,6 +434,20 @@ mod tests {
         assert_eq!(resolved["[iU]"].quantity.arbitrary, BTreeMap::from([(0, 1)]));
         assert_eq!(resolved["[IU]"].quantity, resolved["[iU]"].quantity);
         assert_eq!(resolved["[CFU]"].quantity.arbitrary, BTreeMap::from([(1, 1)]));
+    }
+
+    #[test]
+    fn arbitrary_units_defined_through_no_arbitrary_unit_are_refused() {
+        for (value, unit) in [("10", "1"), ("1", "g"), ("1", "mg")] {
+            let atom = format!(
+                r#"<unit Code="[U]" isMetric="no" isArbitrary="yes"><value Unit="{unit}" value="{value}"/></unit>"#
+            );
+            assert_eq!(
+                table(r#"<prefix Code="m"><value value="1e-3"/></prefix>"#, &atom),
+                Err(ResolveError::Arbitrary { symbol: "[U]".into() }),
+                "{value} {unit}"
+            );
+        }
     }
 
     #[test]

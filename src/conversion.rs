@@ -122,12 +122,17 @@ mod tests {
         let pi = rational("31415926535897932384626433832795028841971693993751058209749445923", "1")
             / BigRational::from_integer(BigInt::from(10).pow(64));
         let ten = BigRational::from_integer(BigInt::from(10));
+        let zero = BigRational::from_integer(BigInt::from(0));
+        let pi18 = pi.pow(18) / ten.pow(80);
+        let freezing = rational("27315", "100");
         let pairs = [
-            ("[pi]18.10*-80", "[pi]-18.10*80", pi.pow(36) / ten.pow(160)),
-            ("[pi]-18.10*80", "[pi]18.10*-80", ten.pow(160) / pi.pow(36)),
-            ("10*127.10*127.10*127", "1", ten.pow(381)),
-            ("1", "10*127.10*127.10*127", ten.pow(-381)),
-            ("K.[pi]18.10*-80", "K", pi.pow(18) / ten.pow(80)),
+            ("[pi]18.10*-80", "[pi]-18.10*80", pi.pow(36) / ten.pow(160), zero.clone()),
+            ("[pi]-18.10*80", "[pi]18.10*-80", ten.pow(160) / pi.pow(36), zero.clone()),
+            ("10*127.10*127.10*127", "1", ten.pow(381), zero.clone()),
+            ("1", "10*127.10*127.10*127", ten.pow(-381), zero.clone()),
+            ("K.[pi]18.10*-80", "K", pi18.clone(), zero),
+            ("K.[pi]18.10*-80", "yCel", &pi18 * ten.pow(24), -&freezing * ten.pow(24)),
+            ("YCel", "K.[pi]18.10*-80", ten.pow(24) / &pi18, &freezing / &pi18),
         ];
         let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
         let mut values = vec![1.0, -1.0, 0.1, 1e-300, 5e-324, f64::MAX, 1e300];
@@ -140,9 +145,10 @@ mod tests {
                 values.push(value);
             }
         }
-        for (from, to, ratio) in &pairs {
+        for (from, to, scale, offset) in &pairs {
             for value in &values {
-                let expected = (BigRational::from_float(*value).unwrap() * ratio).to_f64().unwrap();
+                let exact = BigRational::from_float(*value).unwrap() * scale + offset;
+                let expected = exact.to_f64().unwrap();
                 let converted = convert(*value, from, to);
                 if expected.is_infinite() {
                     assert_eq!(converted, Err(ConversionError::Range), "{value:e} {from}");
