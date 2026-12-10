@@ -1,6 +1,7 @@
 //! Positive rational numbers in lowest terms, the factors of units.
 
-use core::fmt;
+use alloc::boxed::Box;
+use core::{fmt, mem::swap};
 
 use crate::{
     lookup::Factor,
@@ -17,8 +18,16 @@ pub(crate) struct Ratio(Terms);
 enum Terms {
     /// Both terms lie below 2^64.
     Small { numerator: u64, denominator: u64 },
-    /// A term reaches 2^64.
-    Large { numerator: Natural, denominator: Natural },
+    /// A term reaches 2^64. Few factors do, so they lie on the heap and leave
+    /// units small.
+    Large(Box<Large>),
+}
+
+/// Terms of which one reaches 2^64.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct Large {
+    numerator: Natural,
+    denominator: Natural,
 }
 
 /// A term of a ratio, written in decimal digits.
@@ -58,7 +67,7 @@ impl Ratio {
     fn new(numerator: Natural, denominator: Natural) -> Self {
         match (numerator.limbs(), denominator.limbs()) {
             (&[numerator], &[denominator]) => Self(Terms::Small { numerator, denominator }),
-            _ => Self(Terms::Large { numerator, denominator }),
+            _ => Self(Terms::Large(Box::new(Large { numerator, denominator }))),
         }
     }
 
@@ -92,8 +101,10 @@ impl Ratio {
             Terms::Small { numerator, denominator } => {
                 Terms::Small { numerator: denominator, denominator: numerator }
             }
-            Terms::Large { numerator, denominator } => {
-                Terms::Large { numerator: denominator, denominator: numerator }
+            Terms::Large(mut large) => {
+                let Large { numerator, denominator } = &mut *large;
+                swap(numerator, denominator);
+                Terms::Large(large)
             }
         })
     }
@@ -102,7 +113,7 @@ impl Ratio {
     pub(crate) fn numerator<const WIDER: usize>(&self) -> Natural<WIDER> {
         match &self.0 {
             Terms::Small { numerator, .. } => Natural::from_u64(*numerator),
-            Terms::Large { numerator, .. } => numerator.widen(),
+            Terms::Large(large) => large.numerator.widen(),
         }
     }
 
@@ -110,7 +121,7 @@ impl Ratio {
     pub(crate) fn denominator<const WIDER: usize>(&self) -> Natural<WIDER> {
         match &self.0 {
             Terms::Small { denominator, .. } => Natural::from_u64(*denominator),
-            Terms::Large { denominator, .. } => denominator.widen(),
+            Terms::Large(large) => large.denominator.widen(),
         }
     }
 
@@ -120,8 +131,8 @@ impl Ratio {
             Terms::Small { numerator, denominator } => {
                 (Decimal::Small(*numerator), Decimal::Small(*denominator))
             }
-            Terms::Large { numerator, denominator } => {
-                (Decimal::Large(numerator), Decimal::Large(denominator))
+            Terms::Large(large) => {
+                (Decimal::Large(&large.numerator), Decimal::Large(&large.denominator))
             }
         }
     }
@@ -166,7 +177,7 @@ impl Ratio {
                     .checked_pow(u32::from(magnitude))
                     .zip(denominator.checked_pow(u32::from(magnitude)))
             }
-            Terms::Large { .. } => None,
+            Terms::Large(_) => None,
         };
         let power = match small {
             Some((numerator, denominator)) => Self(Terms::Small { numerator, denominator }),
@@ -194,8 +205,8 @@ impl Ratio {
                     denominator: root(*denominator)?,
                 }))
             }
-            Terms::Large { numerator, denominator } => {
-                Some(Self::new(numerator.square_root()?, denominator.square_root()?))
+            Terms::Large(large) => {
+                Some(Self::new(large.numerator.square_root()?, large.denominator.square_root()?))
             }
         }
     }
