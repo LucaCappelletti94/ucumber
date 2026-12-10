@@ -1,14 +1,15 @@
 //! Texts built to exhaust a parser, each refused or read within the bounds, on
-//! a stack of 2 MiB, the default `max_stack_depth` of a PostgreSQL backend.
-//! WASI has no threads, so there the work runs on the main stack of 1 MiB
-//! that `wasmtime` gives.
+//! a stack of 16 KiB, as small as a microcontroller's. Unoptimised builds get
+//! 128 KiB for the frames of the generated parser. WASI has no threads, so
+//! there the work runs on the main stack of 1 MiB that `wasmtime` gives.
 
 use ucumber::{ConversionError, MAXIMUM_LENGTH, Unit, UnitError};
 
-/// Runs `work` on a stack of 2 MiB.
+/// Runs `work` on a small stack.
 #[cfg(not(target_os = "wasi"))]
 fn on_small_stack<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
-    std::thread::Builder::new().stack_size(2 << 20).spawn(work).ok()?.join().ok()
+    let kibibytes = if cfg!(debug_assertions) { 128 } else { 16 };
+    std::thread::Builder::new().stack_size(kibibytes << 10).spawn(work).ok()?.join().ok()
 }
 
 /// Runs `work` on the main stack.
@@ -60,4 +61,21 @@ fn the_deepest_and_widest_texts_within_the_bound_are_read() {
     assert_eq!(nested, "m".parse().unwrap());
     assert_eq!(product, "m".parse().unwrap());
     assert_eq!(converted, Err(ConversionError::Range));
+}
+
+#[test]
+fn every_kind_of_conversion_runs_on_the_small_stack() {
+    let convert = |value: f64, from: &str, to: &str| {
+        from.parse::<Unit>().unwrap().convert(value, &to.parse().unwrap())
+    };
+    for (value, from, to) in [
+        (250.0, "uL", "m3"),
+        (100.0, "Cel", "[degF]"),
+        (1e-7, "mol/L", "[pH]"),
+        (2.0, "kg.m2/(s3.A)", "V"),
+        (1.0, "[pi]18.10*-80", "[pi]-18.10*80"),
+    ] {
+        let expected = convert(value, from, to);
+        assert_eq!(on_small_stack(move || convert(value, from, to)), Some(expected), "{from}");
+    }
 }
