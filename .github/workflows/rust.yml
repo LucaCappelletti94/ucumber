@@ -83,10 +83,14 @@ jobs:
       run: cargo test --locked --release --package ucumber --features diesel-sqlite --test sqlite
 
   postgres:
-    name: PostgreSQL 18 extension
+    name: PostgreSQL ${{ matrix.pg }} extension
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['15', '16', '17', '18', '19']
     env:
-      PG_MAJOR: '18'
+      PG_MAJOR: ${{ matrix.pg }}
       LIBCLANG_PATH: /usr/lib/llvm-20/lib
     defaults:
       run:
@@ -111,20 +115,20 @@ jobs:
     - name: Install cargo-pgrx
       run: cargo install cargo-pgrx --locked --version 0.20.1
     - name: Point pgrx at the server
-      run: cargo pgrx init --pg18 "/usr/lib/postgresql/$PG_MAJOR/bin/pg_config"
+      run: cargo pgrx init "--pg$PG_MAJOR" "/usr/lib/postgresql/$PG_MAJOR/bin/pg_config"
     - name: Run clippy
-      run: cargo clippy --locked --all-targets --features pg_test,diesel_test -- -D warnings
+      run: cargo clippy --locked --all-targets --no-default-features --features "pg$PG_MAJOR,pg_test,diesel_test" -- -D warnings
     - name: Run the tests inside PostgreSQL
-      run: cargo pgrx test --release pg18
+      run: cargo pgrx test --release --no-default-features --features "pg$PG_MAJOR" "pg$PG_MAJOR"
     - name: Install the extension on the server
       run: |
-        cargo pgrx install --release --pg-config "/usr/lib/postgresql/$PG_MAJOR/bin/pg_config"
+        cargo pgrx install --release --no-default-features --features "pg$PG_MAJOR" --pg-config "/usr/lib/postgresql/$PG_MAJOR/bin/pg_config"
         sudo systemctl start "postgresql@$PG_MAJOR-main"
         sudo -u postgres psql --command "ALTER USER postgres PASSWORD 'postgres'"
     - name: Call the extension through Diesel
       env:
         DATABASE_URL: postgres://postgres:postgres@localhost/postgres
-      run: cargo test --locked --release --features diesel_test --test diesel
+      run: cargo test --locked --release --no-default-features --features "pg$PG_MAJOR,diesel_test" --test diesel
 
   msrv:
     name: MSRV without the standard library
@@ -182,6 +186,8 @@ jobs:
       run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
     - name: Run clippy on the comparison
       run: cargo clippy --locked --manifest-path comparison/Cargo.toml --all-targets -- -D warnings
+    - name: Run clippy on the fuzz targets
+      run: cargo clippy --locked --manifest-path fuzz/Cargo.toml --all-targets -- -D warnings
 
   coverage:
     name: Coverage

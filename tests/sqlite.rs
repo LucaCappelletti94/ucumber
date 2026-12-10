@@ -117,6 +117,50 @@ fn failures_raise_their_cause() -> Result<(), Box<dyn Error>> {
         convert(0.0, "mol/L", "[pH]", connection),
         Err("the value lies outside the domain of a special unit's function".into())
     );
+    assert_eq!(
+        convert(1e308, "km", "m", connection),
+        Err("the value lies beyond the range of f64".into())
+    );
+    let too_long = "m".repeat(257);
+    for (from, message) in [
+        ("m..s", "the unit breaks the grammar at byte 2"),
+        (too_long.as_str(), "the unit is 257 bytes long, more than the 256 read"),
+        ("m128", "an exponent lies outside -127 to 127"),
+        ("[pi]20", "the factor of the unit needs more than 4096 bits"),
+        ("Cel2", "a special unit takes no exponent and stands in no product or quotient"),
+    ] {
+        assert_eq!(convert(1.0, from, "m", connection), Err(message.into()), "{from}");
+    }
+    let infinite =
+        diesel::select(ucum_convert(sql::<Nullable<Double>>("9e999"), Some("m"), Some("km")))
+            .get_result::<Option<f64>>(connection)
+            .map_err(|error| error.to_string());
+    assert_eq!(infinite, Err("the value is not finite".into()));
+    Ok(())
+}
+
+/// A step of a query plan.
+#[derive(QueryableByName)]
+struct Step {
+    /// What the step does.
+    #[diesel(sql_type = Text)]
+    detail: String,
+}
+
+#[test]
+fn an_index_on_a_conversion_answers_queries() -> Result<(), Box<dyn Error>> {
+    let connection = &mut connection()?;
+    connection.batch_execute(
+        "CREATE TABLE amounts (amount REAL NOT NULL, unit TEXT NOT NULL);
+         CREATE INDEX amounts_grams ON amounts (ucum_convert(amount, unit, 'g'));
+         INSERT INTO amounts VALUES (250, 'mg'), (2, 'kg')",
+    )?;
+    let query = "SELECT amount FROM amounts WHERE ucum_convert(amount, unit, 'g') = 0.25";
+    let plan = diesel::sql_query(format!("EXPLAIN QUERY PLAN {query}")).load::<Step>(connection)?;
+    assert!(plan.iter().any(|step| step.detail.contains("USING INDEX amounts_grams")), "{query}");
+    let amount =
+        diesel::select(sql::<Double>(&format!("({query})"))).get_result::<f64>(connection)?;
+    assert_eq!(amount, 250.0);
     Ok(())
 }
 

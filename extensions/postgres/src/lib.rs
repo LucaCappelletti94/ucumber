@@ -1,9 +1,9 @@
 //! The UCUM functions of PostgreSQL.
 
-use std::error::Error;
+use std::{fmt::Display, panic::panic_any};
 
-use pgrx::prelude::*;
-use ucumber::Unit;
+use pgrx::{pg_sys::panic::ErrorReport, prelude::*};
+use ucumber::{ConversionError, Unit};
 
 pgrx::pg_module_magic!(name, version);
 
@@ -22,22 +22,56 @@ fn ucum_is_strict(text: &str) -> bool {
 
 /// Whether two units are commensurable.
 ///
-/// # Errors
+/// # Panics
 ///
-/// The error of a text that is no unit.
+/// With the error of a text that is no unit, which PostgreSQL raises with
+/// SQLSTATE `22P02`.
 #[pg_extern(immutable, strict, parallel_safe)]
-fn ucum_is_commensurable(left: &str, right: &str) -> Result<bool, Box<dyn Error>> {
-    Ok(left.parse::<Unit>()?.is_commensurable(&right.parse()?))
+fn ucum_is_commensurable(left: &str, right: &str) -> bool {
+    let function = "ucum_is_commensurable";
+    unit(left, function).is_commensurable(&unit(right, function))
 }
 
 /// A value converted from one unit to another.
 ///
-/// # Errors
+/// # Panics
 ///
-/// The error of a text that is no unit or of a value that does not convert.
+/// With the error of a text that is no unit, which PostgreSQL raises with
+/// SQLSTATE `22P02`, and of a value that does not convert, with SQLSTATE
+/// `22003` for a result beyond the range of `float8` and `22023` otherwise.
 #[pg_extern(immutable, strict, parallel_safe)]
-fn ucum_convert(value: f64, from: &str, to: &str) -> Result<f64, Box<dyn Error>> {
-    Ok(from.parse::<Unit>()?.convert(value, &to.parse()?)?)
+fn ucum_convert(value: f64, from: &str, to: &str) -> f64 {
+    let function = "ucum_convert";
+    unit(from, function).convert(value, &unit(to, function)).unwrap_or_else(|error| {
+        let code = match error {
+            ConversionError::Range => PgSqlErrorCode::ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE,
+            ConversionError::Incommensurable
+            | ConversionError::NotFinite
+            | ConversionError::Domain => PgSqlErrorCode::ERRCODE_INVALID_PARAMETER_VALUE,
+        };
+        raise(code, error, function)
+    })
+}
+
+/// The unit a text names.
+///
+/// # Panics
+///
+/// With the error of a text that is no unit.
+fn unit(text: &str, function: &'static str) -> Unit {
+    text.parse().unwrap_or_else(|error| {
+        raise(PgSqlErrorCode::ERRCODE_INVALID_TEXT_REPRESENTATION, error, function)
+    })
+}
+
+/// Raises an error with its SQLSTATE in PostgreSQL.
+///
+/// # Panics
+///
+/// Always, with an [`ErrorReport`] that PostgreSQL raises.
+#[track_caller]
+fn raise(code: PgSqlErrorCode, error: impl Display, function: &'static str) -> ! {
+    panic_any(ErrorReport::new(code, error.to_string(), function))
 }
 
 #[cfg(any(test, feature = "pg_test"))]
@@ -98,24 +132,76 @@ mod tests {
         Ok(())
     }
 
-    #[pg_test(error = "bytes 0 to 7 name no unit")]
-    fn an_unknown_left_unit_raises() {
-        Spi::run("SELECT ucum_is_commensurable('furlong', 'm')").unwrap_or_default();
+    /// The SQLSTATE and the message a statement raises, if it raises.
+    fn raised(statement: &str) -> Result<Option<String>, spi::Error> {
+        Spi::run(
+            "CREATE OR REPLACE FUNCTION raised(statement text) RETURNS text LANGUAGE plpgsql AS $$
+             BEGIN
+                 EXECUTE statement;
+                 RETURN NULL;
+             EXCEPTION WHEN OTHERS THEN
+                 RETURN SQLSTATE || ' ' || SQLERRM;
+             END $$",
+        )?;
+        one(&format!("SELECT raised($statement${statement}$statement$)"))
     }
 
-    #[pg_test(error = "bytes 0 to 7 name no unit")]
-    fn an_unknown_target_unit_raises() {
-        Spi::run("SELECT ucum_convert(1, 'm', 'furlong')").unwrap_or_default();
+    #[pg_test]
+    fn failures_raise_their_cause_and_code() -> Result<(), spi::Error> {
+        Spi::run("CREATE TABLE masses (unit text CHECK (ucum_is_commensurable(unit, 'g')))")?;
+        let unknown = "22P02 bytes 0 to 7 name no unit";
+        let too_long = format!("SELECT ucum_is_commensurable('{}', 'm')", "m".repeat(257));
+        let special = "22P02 a special unit takes no exponent and stands in no product or quotient";
+        let domain = "22023 the value lies outside the domain of a special unit's function";
+        for (statement, expected) in [
+            ("SELECT ucum_is_commensurable('furlong', 'm')", unknown),
+            ("SELECT ucum_is_commensurable('m', 'furlong')", unknown),
+            ("SELECT ucum_convert(1, 'furlong', 'm')", unknown),
+            ("SELECT ucum_convert(1, 'm', 'furlong')", unknown),
+            ("INSERT INTO masses VALUES ('furlong')", unknown),
+            (
+                "INSERT INTO masses VALUES ('mL')",
+                "23514 new row for relation \"masses\" violates check constraint \"masses_unit_check\"",
+            ),
+            ("SELECT ucum_convert(1, 'm..s', 'm')", "22P02 the unit breaks the grammar at byte 2"),
+            (too_long.as_str(), "22P02 the unit is 257 bytes long, more than the 256 read"),
+            ("SELECT ucum_convert(1, 'm128', 'm')", "22P02 an exponent lies outside -127 to 127"),
+            (
+                "SELECT ucum_convert(1, '[pi]20', '1')",
+                "22P02 the factor of the unit needs more than 4096 bits",
+            ),
+            ("SELECT ucum_convert(1, 'Cel2', 'K')", special),
+            (
+                "SELECT ucum_convert(1, 'mg', 'mL')",
+                "22023 the units measure different kinds of quantity",
+            ),
+            ("SELECT ucum_convert('NaN', 'm', 'km')", "22023 the value is not finite"),
+            ("SELECT ucum_convert('-Infinity', 'm', 'km')", "22023 the value is not finite"),
+            ("SELECT ucum_convert(0, 'mol/L', '[pH]')", domain),
+            (
+                "SELECT ucum_convert(1e308, 'km', 'm')",
+                "22003 the value lies beyond the range of f64",
+            ),
+        ] {
+            assert_eq!(raised(statement)?.as_deref(), Some(expected), "{statement}");
+        }
+        Ok(())
     }
 
-    #[pg_test(error = "the units measure different kinds of quantity")]
-    fn incommensurable_units_raise() {
-        Spi::run("SELECT ucum_convert(1, 'mg', 'mL')").unwrap_or_default();
-    }
-
-    #[pg_test(error = "the value lies outside the domain of a special unit's function")]
-    fn a_value_outside_a_function_raises() {
-        Spi::run("SELECT ucum_convert(0, 'mol/L', '[pH]')").unwrap_or_default();
+    #[pg_test]
+    fn an_index_on_a_conversion_answers_queries() -> Result<(), spi::Error> {
+        Spi::run(
+            "CREATE TABLE doses (amount float8, unit text);
+             CREATE INDEX doses_grams ON doses (ucum_convert(amount, unit, 'g'));
+             INSERT INTO doses SELECT amount, 'mg' FROM generate_series(1, 1000) AS amount;
+             ANALYZE doses;
+             SET LOCAL enable_seqscan = off",
+        )?;
+        let query = "SELECT amount FROM doses WHERE ucum_convert(amount, unit, 'g') = 0.25";
+        let plan = one::<pgrx::Json>(&format!("EXPLAIN (FORMAT JSON) {query}"))?;
+        assert!(plan.is_some_and(|plan| plan.0.to_string().contains("doses_grams")), "{query}");
+        assert_eq!(one::<f64>(query)?, Some(250.0));
+        Ok(())
     }
 
     #[pg_test]
@@ -131,17 +217,6 @@ mod tests {
         let grams = one::<Vec<f64>>("SELECT array_agg(grams ORDER BY amount DESC) FROM doses")?;
         assert_eq!(grams, Some(vec![0.25, 2000.0]));
         Ok(())
-    }
-
-    #[pg_test(
-        error = "new row for relation \"masses\" violates check constraint \"masses_unit_check\""
-    )]
-    fn a_constraint_refuses_another_quantity() {
-        Spi::run(
-            "CREATE TABLE masses (unit text CHECK (ucum_is_commensurable(unit, 'g')));
-             INSERT INTO masses VALUES ('mL')",
-        )
-        .unwrap_or_default();
     }
 }
 
