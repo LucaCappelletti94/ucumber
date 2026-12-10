@@ -179,6 +179,26 @@ impl Ratio {
         };
         Some(if exponent < 0 { power.reciprocal() } else { power })
     }
+
+    /// The square root, if both terms are squares, which a ratio in lowest
+    /// terms is exactly when it is a square.
+    pub(crate) fn square_root(&self) -> Option<Self> {
+        match &self.0 {
+            Terms::Small { numerator, denominator } => {
+                let root = |term: u64| {
+                    let root = term.isqrt();
+                    (root.checked_mul(root) == Some(term)).then_some(root)
+                };
+                Some(Self(Terms::Small {
+                    numerator: root(*numerator)?,
+                    denominator: root(*denominator)?,
+                }))
+            }
+            Terms::Large { numerator, denominator } => {
+                Some(Self::new(numerator.square_root()?, denominator.square_root()?))
+            }
+        }
+    }
 }
 
 fn quotient(dividend: &Natural, divisor: &Natural) -> Natural {
@@ -262,5 +282,26 @@ mod tests {
         let half = Ratio::new(natural(&(BigUint::one() << 2048)), Natural::from_u64(1));
         assert!(half.checked_mul(&half).is_none());
         assert_eq!(half.checked_mul(&half.clone().reciprocal()), Some(Ratio::one()));
+    }
+
+    #[test]
+    fn square_roots_need_both_terms_square() {
+        let large = |base: u8, exponent: u32| natural(&BigUint::from(base).pow(exponent));
+        for (square, root) in [
+            (ratio(9, 4), Some(ratio(3, 2))),
+            (ratio(1, 1), Some(Ratio::one())),
+            (ratio(u64::from(u32::MAX).pow(2), 1), Some(ratio(u64::from(u32::MAX), 1))),
+            (ratio(2, 1), None),
+            (ratio(4, 3), None),
+            (ratio(u64::MAX, 1), None),
+            (
+                Ratio::new(large(10, 40), large(7, 40)),
+                Some(Ratio::new(large(10, 20), large(7, 20))),
+            ),
+            (Ratio::new(large(3, 80), large(2, 70)), Some(Ratio::new(large(3, 40), large(2, 35)))),
+            (Ratio::new(large(3, 81), Natural::from_u64(1)), None),
+        ] {
+            assert_eq!(square.square_root(), root, "{square:?}");
+        }
     }
 }
