@@ -4,10 +4,13 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use ucumber::Unit;
+use ucumber::{Unit, ValidationError};
 
 fuzz_target!(|text: &str| {
     let parsed = text.parse::<Unit>();
-    let strict = Unit::is_strict(text);
-    assert_eq!(parsed.err(), strict.err());
+    let refused = match Unit::validate_strict(text) {
+        Err(ValidationError::Unit(error)) => Some(error),
+        Ok(()) | Err(ValidationError::NotStrict | ValidationError::Incommensurable) => None,
+    };
+    assert_eq!(parsed.err(), refused);
 });

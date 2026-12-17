@@ -13,7 +13,7 @@ use diesel::{
 };
 
 use crate::{
-    ConversionError, Unit, UnitError,
+    ConversionError, Unit, UnitError, ValidationError,
     sql::{
         ucum_coherent_unit_utils, ucum_convert_utils, ucum_is_commensurable_utils,
         ucum_is_ratio_scale_utils, ucum_is_same_unit_utils, ucum_is_strict_utils,
@@ -47,7 +47,18 @@ struct Strictness(bool);
 
 impl FromSql<Text, Sqlite> for Strictness {
     fn from_sql(mut value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
-        Ok(Self(Unit::is_strict(read_text(&mut value)?).unwrap_or(false)))
+        Ok(Self(Unit::validate_strict(read_text(&mut value)?).is_ok()))
+    }
+}
+
+/// A `TEXT` argument as written, for a function that reads it through a
+/// validator.
+#[derive(Debug, diesel::deserialize::FromSqlRow)]
+struct Written(String);
+
+impl FromSql<Text, Sqlite> for Written {
+    fn from_sql(mut value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
+        Ok(Self(read_text(&mut value)?.into()))
     }
 }
 
@@ -110,9 +121,13 @@ fn both(left: Argument, right: Argument) -> Result<(Unit, Unit), Failure> {
 }
 
 /// The body of `ucum_is_commensurable`.
-fn commensurable(left: Option<Argument>, right: Option<Argument>) -> Option<Answer<bool>> {
-    let units = both(left?, right?);
-    Some(Answer(units.map(|(left, right)| left.is_commensurable(&right))))
+fn commensurable(left: Option<Written>, right: Option<Written>) -> Option<Answer<bool>> {
+    let (left, right) = (left?, right?);
+    Some(Answer(match Unit::validate_commensurable(&left.0, &right.0) {
+        Ok(()) => Ok(true),
+        Err(ValidationError::Incommensurable | ValidationError::NotStrict) => Ok(false),
+        Err(ValidationError::Unit(error)) => Err(Failure::Unit(error)),
+    }))
 }
 
 /// The body of `ucum_convert`.

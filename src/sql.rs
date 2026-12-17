@@ -10,8 +10,8 @@ extern "SQL" {
     fn ucum_is_valid(text: Nullable<Text>) -> Nullable<Bool>;
 
     /// Whether a text is a unit in its [strict
-    /// spelling](crate::Unit::is_strict), false for text that is no unit, and
-    /// SQL `NULL` for `NULL`.
+    /// spelling](crate::Unit::validate_strict), false for text that is no unit,
+    /// and SQL `NULL` for `NULL`.
     fn ucum_is_strict(text: Nullable<Text>) -> Nullable<Bool>;
 
     /// Whether two units are [commensurable](crate::Unit::is_commensurable),
