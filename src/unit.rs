@@ -63,6 +63,21 @@ pub enum UnitError {
     Special,
 }
 
+/// Why [`Unit::validate_strict`] or [`Unit::validate_commensurable`] refuses
+/// its text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
+pub enum ValidationError {
+    /// A text is no unit.
+    #[error(transparent)]
+    Unit(#[from] UnitError),
+    /// The text is a unit in a spelling that is not strict.
+    #[error("the unit is not in its strict spelling")]
+    NotStrict,
+    /// The units measure different kinds of quantity.
+    #[error("the units measure different kinds of quantity")]
+    Incommensurable,
+}
+
 /// A unit of measure.
 ///
 /// `Display` writes a canonical form that reads back as an equal unit. A
@@ -317,17 +332,34 @@ impl Unit {
         }
     }
 
-    /// Whether a text is a unit in the strict spelling, which writes no `+`
-    /// before an exponent, no leading zero in one, neither the exponent 0 nor
-    /// 1, and no parentheses around a single component. `m2`, `m-1` and
+    /// Accepts a text that is a unit in the strict spelling, which writes no
+    /// `+` before an exponent, no leading zero in one, neither the exponent 0
+    /// nor 1, and no parentheses around a single component. `m2`, `m-1` and
     /// `kg/(m.s2)` are strict, while `m+2`, `m02`, `m1`, `m0` and `(m)` are
     /// not.
     ///
     /// # Errors
     ///
-    /// The [`UnitError`] of a text that is no unit.
-    pub fn is_strict(text: &str) -> Result<bool, UnitError> {
-        Ok(read(text)?.strict)
+    /// [`ValidationError::NotStrict`] for a unit in another spelling, and
+    /// [`ValidationError::Unit`] for a text that is no unit.
+    pub fn validate_strict(text: &str) -> Result<(), ValidationError> {
+        if read(text)?.strict { Ok(()) } else { Err(ValidationError::NotStrict) }
+    }
+
+    /// Accepts two texts that are [commensurable](Unit::is_commensurable)
+    /// units, in any spelling.
+    ///
+    /// # Errors
+    ///
+    /// [`ValidationError::Incommensurable`] for units that measure different
+    /// kinds of quantity, and [`ValidationError::Unit`] with the error of the
+    /// first text that is no unit.
+    pub fn validate_commensurable(left: &str, right: &str) -> Result<(), ValidationError> {
+        if left.parse::<Self>()?.is_commensurable(&right.parse()?) {
+            Ok(())
+        } else {
+            Err(ValidationError::Incommensurable)
+        }
     }
 }
 
@@ -605,7 +637,7 @@ impl Semantics for Reader<'_> {
 mod tests {
     use std::collections::HashSet;
 
-    use super::{MAXIMUM_LENGTH, Scale, Unit, UnitError};
+    use super::{MAXIMUM_LENGTH, Scale, Unit, UnitError, ValidationError};
     use crate::table::{ATOMS, PREFIXES};
 
     fn unit(text: &str) -> Unit {
@@ -664,8 +696,8 @@ mod tests {
                 let parsed = unit(&format!("{prefix}{}", atom.symbol));
                 let written = parsed.to_string();
                 assert_eq!(
-                    Unit::is_strict(&written),
-                    Ok(true),
+                    Unit::validate_strict(&written),
+                    Ok(()),
                     "{prefix}{} {written}",
                     atom.symbol
                 );
@@ -688,6 +720,22 @@ mod tests {
         assert!(unit("[IU]/L").is_commensurable(&unit("[iU]/mL")));
         assert!(!unit("[IU]").is_commensurable(&unit("[CFU]")));
         assert!(!unit("m").is_commensurable(&unit("s")));
+    }
+
+    #[test]
+    fn the_commensurability_validator_refuses_other_kinds_and_the_first_text_that_is_no_unit() {
+        assert_eq!(Unit::validate_commensurable("mmol/L", "/L"), Ok(()));
+        assert_eq!(Unit::validate_commensurable("Cel", "K"), Ok(()));
+        assert_eq!(Unit::validate_commensurable("m+2", "(m2)"), Ok(()));
+        assert_eq!(Unit::validate_commensurable("m", "s"), Err(ValidationError::Incommensurable));
+        assert_eq!(
+            Unit::validate_commensurable("m", "m.foo"),
+            Err(ValidationError::Unit(error("m.foo")))
+        );
+        assert_eq!(
+            Unit::validate_commensurable("furlong", "m.foo"),
+            Err(ValidationError::Unit(error("furlong")))
+        );
     }
 
     #[test]
@@ -939,7 +987,7 @@ mod tests {
             let coherent = unit(atom.symbol).coherent();
             let written = coherent.dimension().to_string();
             assert_eq!(unit(&written), coherent, "{} {written}", atom.symbol);
-            assert_eq!(Unit::is_strict(&written), Ok(true), "{} {written}", atom.symbol);
+            assert_eq!(Unit::validate_strict(&written), Ok(()), "{} {written}", atom.symbol);
         }
     }
 
@@ -962,15 +1010,18 @@ mod tests {
             "(m.s){a}",
             "4.m",
         ] {
-            assert_eq!(Unit::is_strict(text), Ok(true), "{text}");
+            assert_eq!(Unit::validate_strict(text), Ok(()), "{text}");
         }
         for text in [
             "m+2", "m02", "m-02", "m1", "m+1", "m01", "m0", "m-0", "m00", "(m)", "((m))",
             "((m.s))", "kg/(m)", "(10)", "({a})", "(m){a}", "m.s+2", "(m2).s",
         ] {
-            assert_eq!(Unit::is_strict(text), Ok(false), "{text}");
+            assert_eq!(Unit::validate_strict(text), Err(ValidationError::NotStrict), "{text}");
         }
-        assert_eq!(Unit::is_strict("m.foo"), Err(UnitError::UnknownSymbol { start: 2, end: 5 }));
+        assert_eq!(
+            Unit::validate_strict("m.foo"),
+            Err(ValidationError::Unit(UnitError::UnknownSymbol { start: 2, end: 5 }))
+        );
         assert_eq!(unit("m+2"), unit("m2"));
     }
 }

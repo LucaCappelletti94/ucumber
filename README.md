@@ -10,7 +10,7 @@
 Units of the [Unified Code for Units of Measure](https://ucum.org), read by an [LR(1) grammar](https://github.com/LucaCappelletti94/ucumber/blob/main/grammar/ucum.lalrpop), in `no_std` with `alloc`.
 
 ```rust
-use ucumber::Unit;
+use ucumber::{Unit, ValidationError};
 
 let microliter: Unit = "uL".parse()?;
 let cubic_meter: Unit = "m3".parse()?;
@@ -24,8 +24,9 @@ let kilometer: Unit = "km".parse()?;
 assert_eq!(kilometer.quotient(&"h".parse()?)?, "km/h".parse()?);
 assert_eq!("N".parse::<Unit>()?.dimension().to_string(), "kg.m.s-2");
 
-assert!(Unit::is_strict("kg/(m.s2)")?);
-assert!(!Unit::is_strict("m+2")?);
+assert_eq!(Unit::validate_strict("kg/(m.s2)"), Ok(()));
+assert_eq!(Unit::validate_strict("m+2"), Err(ValidationError::NotStrict));
+assert_eq!(Unit::validate_commensurable("mg", "mL"), Err(ValidationError::Incommensurable));
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 

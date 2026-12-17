@@ -3,7 +3,7 @@
 use std::{fmt::Display, panic::panic_any};
 
 use pgrx::{pg_sys::panic::ErrorReport, prelude::*};
-use ucumber::{ConversionError, Unit};
+use ucumber::{ConversionError, Unit, ValidationError};
 
 pgrx::pg_module_magic!(name, version);
 
@@ -17,7 +17,7 @@ fn ucum_is_valid(text: &str) -> bool {
 /// is no unit.
 #[pg_extern(immutable, strict, parallel_safe)]
 fn ucum_is_strict(text: &str) -> bool {
-    Unit::is_strict(text).unwrap_or(false)
+    Unit::validate_strict(text).is_ok()
 }
 
 /// Whether two units are commensurable.
@@ -28,8 +28,17 @@ fn ucum_is_strict(text: &str) -> bool {
 /// SQLSTATE `22P02`.
 #[pg_extern(immutable, strict, parallel_safe)]
 fn ucum_is_commensurable(left: &str, right: &str) -> bool {
-    let function = "ucum_is_commensurable";
-    unit(left, function).is_commensurable(&unit(right, function))
+    match Unit::validate_commensurable(left, right) {
+        Ok(()) => true,
+        Err(ValidationError::Incommensurable | ValidationError::NotStrict) => false,
+        Err(ValidationError::Unit(error)) => {
+            raise(
+                PgSqlErrorCode::ERRCODE_INVALID_TEXT_REPRESENTATION,
+                error,
+                "ucum_is_commensurable",
+            )
+        }
+    }
 }
 
 /// A value converted from one unit to another.
